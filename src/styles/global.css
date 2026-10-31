@@ -30,6 +30,8 @@
   --breakpoint-desktop: 1024px;
 
   --animate-slide-in-right: slide-in-right 0.3s ease-out;
+  --animate-order-backdrop: order-backdrop-in 0.35s ease both;
+  --animate-order-modal: order-modal-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes slide-in-right {
@@ -39,6 +41,28 @@
 
   to {
     transform: translateX(0);
+  }
+}
+
+@keyframes order-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes order-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
