@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
+import OrderShippedDialog from '@/features/checkout/ui/OrderShippedDialog';
 import SuggestField, { type SuggestOption } from '@/features/checkout/ui/SuggestField';
 import {
   deliveryCountries,
@@ -13,7 +14,7 @@ import {
 } from '@/features/checkout/lib/phoneCountries';
 import { useTranslation } from '@/i18n/useTranslation';
 import type { RootState } from '@/store/store';
-import { removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
+import { clearCart, removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
 import type { CartItem } from '@/store/types';
 
 const SAVED_ADDRESS_KEY = 'wearly.checkout.address';
@@ -48,6 +49,17 @@ type FieldErrors = Partial<
     string
   >
 >;
+
+const readOrderError = (payload: unknown, fallback: string) => {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const record = payload as Record<string, unknown>;
+  if (typeof record.detail === 'string' && record.detail.trim()) return record.detail;
+  for (const value of Object.values(record)) {
+    if (typeof value === 'string' && value.trim()) return value;
+    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) return value[0];
+  }
+  return fallback;
+};
 
 const formatPrice = (amount: number, currency: string) => {
   const formatted = new Intl.NumberFormat('en-US', {
@@ -91,6 +103,8 @@ export default function CheckoutPage() {
   const [promoMessage, setPromoMessage] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitNote, setSubmitNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [orderPlaced, setOrderPlaced] = useState(false);
   const [loadError, setLoadError] = useState('');
 
   const cartItems = items.filter(
@@ -244,8 +258,10 @@ export default function CheckoutPage() {
     );
   };
 
-  const onSubmit = (event: React.FormEvent) => {
+  const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting || orderPlaced) return;
+
     const nextErrors: FieldErrors = {};
     if (!firstName.trim()) nextErrors.firstName = t.checkout.required;
     if (!lastName.trim()) nextErrors.lastName = t.checkout.required;
@@ -257,10 +273,15 @@ export default function CheckoutPage() {
     if (!payment) nextErrors.payment = t.checkout.selectPayment;
     if (!agreed) nextErrors.terms = t.checkout.agreeRequired;
     if (cartItems.length === 0) nextErrors.payment = t.checkout.emptyText;
+    if (cartItems.some((item) => item.variantId <= 0)) nextErrors.payment = t.checkout.orderFailed;
 
     setErrors(nextErrors);
     setSubmitNote('');
     if (Object.keys(nextErrors).length > 0) return;
+    if (cartItems.some((item) => item.price <= 0)) {
+      setSubmitNote(t.checkout.noPrice);
+      return;
+    }
 
     if (saveAddress) {
       const saved: SavedAddress = {
@@ -281,7 +302,74 @@ export default function CheckoutPage() {
       window.localStorage.removeItem(SAVED_ADDRESS_KEY);
     }
 
-    setSubmitNote(t.checkout.noEndpoint);
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+    if (!apiBase) {
+      setSubmitNote(t.checkout.orderFailed);
+      return;
+    }
+
+    const localPhone = phone.replace(/\D/g, '');
+    const dial = selectedPhone.dial.replace(/\D/g, '');
+    const shippingAddress = [countryQuery.trim(), city.trim(), warehouse.trim()]
+      .filter(Boolean)
+      .join(', ')
+      .slice(0, 500);
+
+    setSubmitting(true);
+    try {
+      const token = window.localStorage.getItem('accessToken');
+      const lines = cartItems.map((item) => ({
+        product_variant_id: item.variantId,
+        quantity: item.quantity,
+      }));
+      const orderBody = {
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        phone: `+${dial}${localPhone}`,
+        email: email.trim(),
+        shipping_address: shippingAddress,
+        comment: notes.trim(),
+        currency_code: currency,
+        language: locale === 'en' ? 'en' : 'uk',
+        payment_method: payment,
+        items: lines,
+        ...(lines.length === 1
+          ? {
+              product_variant_id: lines[0].product_variant_id,
+              quantity: lines[0].quantity,
+            }
+          : {}),
+      };
+      const postOrder = (authorization?: string) =>
+        fetch(`${apiBase.replace(/\/$/, '')}/api/orders/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authorization ? { Authorization: authorization } : {}),
+          },
+          body: JSON.stringify(orderBody),
+        });
+
+      let response = await postOrder(token ? `Bearer ${token}` : undefined);
+      if (response.status === 401 && token) {
+        response = await postOrder();
+      }
+      const payload = (await response.json().catch(() => null)) as unknown;
+      if (!response.ok) {
+        setSubmitNote(
+          response.status === 502
+            ? t.checkout.emailFailed
+            : readOrderError(payload, t.checkout.orderFailed),
+        );
+        return;
+      }
+      dispatch(clearCart());
+      setOrderPlaced(true);
+    } catch {
+      setSubmitNote(t.checkout.orderFailed);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const payments: { id: PaymentId; src: string; alt: string }[] = [
@@ -794,9 +882,10 @@ export default function CheckoutPage() {
           <div className="h-px bg-black/40" />
           <button
             type="submit"
-            className="inline-flex h-14 w-full items-center justify-center rounded-lg bg-dark px-5 font-heading text-[16px] font-normal text-white"
+            disabled={submitting || orderPlaced}
+            className="inline-flex h-14 w-full items-center justify-center rounded-lg bg-dark px-5 font-heading text-[16px] font-normal text-white disabled:opacity-60"
           >
-            {t.checkout.confirm}
+            {submitting ? t.checkout.submitting : t.checkout.confirm}
           </button>
           {submitNote ? (
             <p role="status" className="m-0 text-[14px] leading-[1.4] text-black/70">
@@ -811,6 +900,13 @@ export default function CheckoutPage() {
           </div>
         </aside>
       </form>
+      <OrderShippedDialog
+        open={orderPlaced}
+        title={t.checkout.shippedTitle}
+        sent={t.checkout.shippedSent}
+        thanks={t.checkout.shippedThanks}
+        homeLabel={t.checkout.home}
+      />
     </section>
   );
 }
