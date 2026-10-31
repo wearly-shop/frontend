@@ -814,6 +814,13 @@ const en = {
       'The form is filled in. The store has no order endpoint yet, so the order is not sent to email or the admin panel.',
     orderFailed: 'Could not place the order. Please try again.',
     noPrice: 'An item in the cart has no price, so the store cannot accept this order.',
+    notEnoughStock:
+      'There is not enough of item {sku} in stock. You selected {requested}, but only {available} are available. Reduce the quantity.',
+    outOfStock: 'Item {sku} is out of stock. Remove it from the order.',
+    itemUnavailable: 'Item {sku} is not available right now.',
+    noServerPrice: 'Item {sku} has no price in {currency}, so the order cannot be placed.',
+    variantMissing: 'The selected item is no longer available.',
+    cartEmpty: 'Your cart is empty.',
     emailFailed: 'The order was not placed because the confirmation email could not be sent.',
     submitting: 'Placing the order…',
     shippedTitle: 'Your order has been shipped!',

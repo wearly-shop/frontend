@@ -2,6 +2,13 @@ import type { Locale } from '@/i18n/config';
 import { toImageUrl } from '@/store/api/mappers/products.mapper';
 import type { CurrencyAmount, ProductImageRecord, ProductVariant } from '@/store/types';
 
+export function normalizeCurrencyCode(code: string | null | undefined): string {
+  const raw = (code ?? '').trim();
+  if (!raw || raw === '$' || raw.toUpperCase() === 'USD') return 'USD';
+  if (raw === '₴' || raw.toUpperCase() === 'UAH') return 'UAH';
+  return raw.toUpperCase();
+}
+
 export function parseMoneyAmount(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string' && value.trim()) {
@@ -21,7 +28,7 @@ export function resolveVariantPrice(args: {
     .filter((item) => variantIds.has(Number(item.product_variant)))
     .map((item) => ({
       amount: parseMoneyAmount(item.amount),
-      currency: item.currency_code || 'USD',
+      currency: normalizeCurrencyCode(item.currency_code || 'USD'),
     }))
     .filter((item): item is { amount: number; currency: string } => item.amount != null)
     .sort((a, b) => a.amount - b.amount);

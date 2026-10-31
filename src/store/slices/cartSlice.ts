@@ -49,8 +49,22 @@ export const cartSlice = createSlice({
     clearCart(state) {
       state.items = [];
     },
+    syncCartPrices(
+      state,
+      action: PayloadAction<
+        Array<{ productId: number; variantId: number; price: number; currency: string }>
+      >,
+    ) {
+      for (const update of action.payload) {
+        const existing = state.items.find((item) => isSameLine(item, update));
+        if (!existing) continue;
+        existing.price = update.price;
+        existing.currency = update.currency;
+      }
+    },
   },
 });
 
-export const { addToCart, setCartItemQuantity, removeFromCart, clearCart } = cartSlice.actions;
+export const { addToCart, setCartItemQuantity, removeFromCart, clearCart, syncCartPrices } =
+  cartSlice.actions;
 export default cartSlice.reducer;

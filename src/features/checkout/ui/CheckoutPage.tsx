@@ -12,7 +12,7 @@ import {
   flagImageSrc,
   phoneCountries,
 } from '@/features/checkout/lib/phoneCountries';
-import { useTranslation } from '@/i18n/useTranslation';
+import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import type { RootState } from '@/store/store';
 import { clearCart, removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
 import type { CartItem } from '@/store/types';
@@ -50,15 +50,61 @@ type FieldErrors = Partial<
   >
 >;
 
-const readOrderError = (payload: unknown, fallback: string) => {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const record = payload as Record<string, unknown>;
-  if (typeof record.detail === 'string' && record.detail.trim()) return record.detail;
-  for (const value of Object.values(record)) {
-    if (typeof value === 'string' && value.trim()) return value;
-    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) return value[0];
+const readOrderError = (
+  payload: unknown,
+  messages: {
+    fallback: string;
+    notEnoughStock: string;
+    outOfStock: string;
+    itemUnavailable: string;
+    noServerPrice: string;
+    variantMissing: string;
+    cartEmpty: string;
+  },
+) => {
+  const detail = readOrderDetail(payload);
+  if (!detail) return messages.fallback;
+
+  const stock = detail.match(/^Not enough stock for (.+): requested (\d+), available (\d+)\.?$/);
+  if (stock) {
+    const available = Number(stock[3]);
+    if (available <= 0) return formatMessage(messages.outOfStock, { sku: stock[1] });
+    return formatMessage(messages.notEnoughStock, {
+      sku: stock[1],
+      requested: stock[2],
+      available: stock[3],
+    });
   }
-  return fallback;
+
+  const unavailable = detail.match(/^(.+) is not available\.$/);
+  if (unavailable) return formatMessage(messages.itemUnavailable, { sku: unavailable[1] });
+
+  const missingPrice = detail.match(/^(.+) has no price in ([A-Z]{3})\.$/);
+  if (missingPrice) {
+    return formatMessage(messages.noServerPrice, { sku: missingPrice[1], currency: missingPrice[2] });
+  }
+
+  if (
+    detail === 'Product variant is not available.' ||
+    detail === 'Some items in the cart are no longer available.'
+  ) {
+    return messages.variantMissing;
+  }
+
+  if (detail === 'Cart is empty.') return messages.cartEmpty;
+
+  return messages.fallback;
+};
+
+const readOrderDetail = (payload: unknown) => {
+  if (!payload || typeof payload !== 'object') return '';
+  const record = payload as Record<string, unknown>;
+  if (typeof record.detail === 'string' && record.detail.trim()) return record.detail.trim();
+  for (const value of Object.values(record)) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) return value[0].trim();
+  }
+  return '';
 };
 
 const formatPrice = (amount: number, currency: string) => {
@@ -359,7 +405,15 @@ export default function CheckoutPage() {
         setSubmitNote(
           response.status === 502
             ? t.checkout.emailFailed
-            : readOrderError(payload, t.checkout.orderFailed),
+            : readOrderError(payload, {
+                fallback: t.checkout.orderFailed,
+                notEnoughStock: t.checkout.notEnoughStock,
+                outOfStock: t.checkout.outOfStock,
+                itemUnavailable: t.checkout.itemUnavailable,
+                noServerPrice: t.checkout.noServerPrice,
+                variantMissing: t.checkout.variantMissing,
+                cartEmpty: t.checkout.cartEmpty,
+              }),
         );
         return;
       }
