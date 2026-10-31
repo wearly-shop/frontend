@@ -9,6 +9,7 @@ import AuthBootstrap from '@/features/auth/ui/AuthBootstrap';
 import { CartDrawerProvider } from '@/features/cart/context/CartDrawerContext';
 import WishlistAuthProvider from '@/features/wishlist/context/WishlistAuthProvider';
 import WishlistSync from '@/features/wishlist/ui/WishlistSync';
+import CartPriceSync from '@/features/cart/ui/CartPriceSync';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { persistor, store } from '@/store/store';
 import CartDrawer from '@/widgets/CartDrawer/CartDrawer';
@@ -18,6 +19,7 @@ function AppProviders({ children }: { children: React.ReactNode }) {
     <I18nProvider>
       <AuthBootstrap />
       <WishlistSync />
+      <CartPriceSync />
       <Suspense fallback={null}>
         <AuthOverlayProvider>
           <WishlistAuthProvider>

@@ -2,7 +2,6 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import StarRating from '@/widgets/StarRating/StarRating';
 import WishlistButton from '@/features/wishlist/ui/WishlistButton/WishlistButton';
 import { useEffect, useMemo, useState } from 'react';
@@ -82,7 +81,6 @@ export default function ProductShowcase({
 }: ProductShowcaseProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
-  const router = useRouter();
   const { openCart } = useCartDrawer();
 
   const addCurrentProductToCart = () => {
@@ -431,16 +429,15 @@ export default function ProductShowcase({
           ) : null}
 
           <div className="mb-6 flex w-full flex-col gap-3 sm:mb-8 sm:flex-row sm:flex-wrap sm:gap-4">
-            <button
-              type="button"
-              className="inline-flex h-12 w-full items-center justify-center rounded-[10px] border border-black bg-black px-6 font-sans text-[16px] font-medium text-white-fa transition-opacity duration-200 hover:opacity-90 sm:w-auto sm:min-w-35"
-              onClick={() => {
-                if (!addCurrentProductToCart()) return;
-                router.push('/checkout');
+            <Link
+              href="/checkout"
+              className="inline-flex h-12 w-full items-center justify-center rounded-[10px] border border-black bg-black px-6 font-sans text-[16px] font-medium text-white-fa no-underline transition-opacity duration-200 hover:opacity-90 sm:w-auto sm:min-w-35"
+              onClick={(event) => {
+                if (!addCurrentProductToCart()) event.preventDefault();
               }}
             >
               {t.product.buyNow}
-            </button>
+            </Link>
             <button
               type="button"
               className="inline-flex h-12 w-full items-center justify-center rounded-[10px] border border-black px-6 font-sans text-[16px] font-normal text-black transition-colors duration-200 hover:bg-black hover:text-white-fa sm:w-auto sm:min-w-35"
