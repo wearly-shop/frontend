@@ -1,5 +1,10 @@
 import ErrorPage from '@/features/error-pages/ui/ErrorPage/ErrorPage';
 
+/**
+ * Server Error 500 Page component.
+ * Displays a fallback UI when an unexpected server-side error occurs.
+ */
+
 export default function ServerErrorPage() {
   return (
     <ErrorPage
