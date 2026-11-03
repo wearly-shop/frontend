@@ -11,7 +11,7 @@ const MEGA_MENU_OPEN_EVENT = 'nav-mega-menu-open';
 
 type NavMegaMenuItemProps = {
   label: string;
-  href: string;
+  href?: string;
   isActive: boolean;
   panel: ReactNode;
   panelLabel: string;
@@ -96,16 +96,29 @@ export default function NavMegaMenuItem({
         }
       }}
     >
-      <Link
-        href={href}
-        className={getNavLinkClass(isActive || isOpen)}
-        aria-current={isActive ? 'page' : undefined}
-        aria-haspopup="true"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-      >
-        {label}
-      </Link>
+      {href ? (
+        <Link
+          href={href}
+          className={getNavLinkClass(isActive || isOpen)}
+          aria-current={isActive ? 'page' : undefined}
+          aria-haspopup="true"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+        >
+          {label}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className={`${getNavLinkClass(isActive || isOpen)} cursor-pointer border-x-0 border-t-0 bg-transparent p-0 text-inherit`}
+          aria-haspopup="true"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={openMenu}
+        >
+          {label}
+        </button>
+      )}
 
       {hasOpened ? (
         <div

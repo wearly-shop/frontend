@@ -34,7 +34,7 @@ export function resolveProductCatalogCategory(args: {
   subcategoryName?: string;
   categoryIdBySlug: Map<string, number>;
   genders: Array<'male' | 'female' | 'unisex'>;
-}): CatalogCategory {
+}): CatalogListingSlug {
   const {
     productName,
     subcategoryCategoryId,
@@ -44,13 +44,27 @@ export function resolveProductCatalogCategory(args: {
     genders,
   } = args;
 
-  if (isFragranceSubcategory({ slug: subcategorySlug, name: subcategoryName })) {
+  const parentSlug = [...categoryIdBySlug.entries()].find(
+    ([, id]) => id === subcategoryCategoryId,
+  )?.[0];
+  const subcategoryLabel = `${subcategorySlug ?? ''} ${subcategoryName ?? ''}`;
+
+  if (
+    parentSlug === 'perfumes' ||
+    parentSlug === 'fragrances' ||
+    isFragranceSubcategory({ slug: subcategorySlug, name: subcategoryName })
+  ) {
+    return 'fragrances';
+  }
+
+  if (parentSlug === 'shoes') return 'shoes';
+
+  if (parentSlug === 'accessories' || /accessor/i.test(subcategoryLabel)) {
     return 'accessories';
   }
 
-  if (subcategoryCategoryId === categoryIdBySlug.get('accessories')) {
-    return 'accessories';
-  }
+  if (parentSlug === 'men' && /cloth/i.test(subcategoryLabel)) return 'men';
+  if (parentSlug === 'women' && /cloth/i.test(subcategoryLabel)) return 'women';
 
   if (genders.length > 0) {
     const hasMale = genders.some((gender) => gender === 'male');
@@ -78,7 +92,11 @@ export function resolveProductGroup(args: {
     return 'fragrances';
   }
 
-  if (subcategoryCategoryId === categoryIdBySlug.get('accessories')) {
+  const subcategoryLabel = `${subcategorySlug ?? ''} ${subcategoryName ?? ''}`;
+  if (
+    subcategoryCategoryId === categoryIdBySlug.get('accessories') ||
+    /accessor/i.test(subcategoryLabel)
+  ) {
     return 'accessories';
   }
 

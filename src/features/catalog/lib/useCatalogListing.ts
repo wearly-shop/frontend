@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import {
   isFragranceSubcategory,
@@ -29,6 +29,13 @@ import {
 import { useGetProductsRawQuery } from '@/store/endpoints/productsEndpoints';
 import type { Brand, CatalogColor, CatalogSize, Subcategory } from '@/store/types';
 
+function throttleRetryMs(error: unknown) {
+  const detail = (error as { data?: { detail?: unknown } } | undefined)?.data?.detail;
+  const seconds = Number(/in (\d+) second/i.exec(typeof detail === 'string' ? detail : '')?.[1]);
+  if (Number.isFinite(seconds) && seconds > 0) return (seconds + 1) * 1000;
+  return 4000;
+}
+
 function sortProducts(products: CatalogProduct[], sort: CatalogSortOption | undefined) {
   const next = [...products];
 
@@ -53,56 +60,53 @@ function sortProducts(products: CatalogProduct[], sort: CatalogSortOption | unde
   }
 }
 
+function categorySlugFor(
+  categoryId: number | undefined,
+  categoryIdBySlug: Map<string, number>,
+) {
+  if (categoryId == null) return undefined;
+  for (const [slug, id] of categoryIdBySlug) {
+    if (id === categoryId) return slug;
+  }
+  return undefined;
+}
+
+function isAccessorySubcategory(subcategory?: { slug?: string; name?: string }) {
+  return /accessor/i.test(`${subcategory?.slug ?? ''} ${subcategory?.name ?? ''}`);
+}
+
+function isClothingSubcategory(subcategory?: { slug?: string; name?: string }) {
+  return /cloth/i.test(`${subcategory?.slug ?? ''} ${subcategory?.name ?? ''}`);
+}
+
 function matchesRouteCategory(
   category: Exclude<CatalogScope, 'all'>,
-  productName: string,
   subcategory: Subcategory | undefined,
   categoryIdBySlug: Map<string, number>,
-  genders: Array<'male' | 'female' | 'unisex'>,
 ) {
+  const parent = categorySlugFor(subcategory?.category, categoryIdBySlug);
+
   if (category === 'fragrances') {
-    return isFragranceSubcategory(subcategory);
+    return parent === 'perfumes' || parent === 'fragrances' || isFragranceSubcategory(subcategory);
   }
 
   if (category === 'accessories') {
-    return (
-      subcategory?.category === categoryIdBySlug.get('accessories') &&
-      !isFragranceSubcategory(subcategory)
-    );
+    return parent === 'accessories' || isAccessorySubcategory(subcategory);
   }
 
   if (category === 'shoes') {
-    return subcategory?.category === categoryIdBySlug.get('shoes');
+    return parent === 'shoes';
   }
 
-  const clothingId = categoryIdBySlug.get('clothing');
-  const shoesId = categoryIdBySlug.get('shoes');
-  const isApparel =
-    subcategory?.category === clothingId ||
-    subcategory?.category === shoesId ||
-    subcategory == null;
-
-  if (!isApparel) return false;
-
-  if (genders.length > 0) {
-    if (category === 'men') return genders.some((g) => g === 'male' || g === 'unisex');
-    if (category === 'women') return genders.some((g) => g === 'female' || g === 'unisex');
-  }
-
-  const name = productName.toLowerCase();
   if (category === 'men') {
-    if (/\bwom[ae]n'?s?\b|\bfemale\b|\bladies\b/.test(name)) return false;
-    return /\bmen'?s?\b|\bmale\b|\bman\b/.test(name) || !/\bwom/.test(name);
-  }
-  if (category === 'women') {
-    if (genders.length > 0) {
-      return genders.some((g) => g === 'female' || g === 'unisex');
-    }
-    if (/\bmen'?s?\b|\bmale\b/.test(name) && !/\bwom/.test(name)) return false;
-    return /\bwom[ae]n'?s?\b|\bfemale\b|\bladies\b/.test(name);
+    return parent === 'men' && isClothingSubcategory(subcategory);
   }
 
-  return true;
+  if (category === 'women') {
+    return parent === 'women' && isClothingSubcategory(subcategory);
+  }
+
+  return false;
 }
 
 export function useCatalogListing(category: CatalogScope, filters: CatalogListingFilters = {}) {
@@ -118,8 +122,49 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
   const imagesQuery = useGetProductImagesQuery();
   const currenciesQuery = useGetCurrenciesQuery();
 
-  const isLoading = productsQuery.isLoading || productsQuery.isUninitialized;
-  const isError = Boolean(productsQuery.isError);
+  const offerQueries = [
+    variantsQuery,
+    imagesQuery,
+    currenciesQuery,
+    categoriesQuery,
+    subcategoriesQuery,
+  ];
+  const offersPending = offerQueries.some(
+    (query) => query.isLoading || query.isUninitialized || (query.isFetching && query.data == null),
+  );
+  const offersFailed = offerQueries.some((query) => query.isError && query.data == null);
+  const isLoading = productsQuery.isLoading || productsQuery.isUninitialized || offersPending;
+  const isError = Boolean(productsQuery.isError) || offersFailed;
+
+  useEffect(() => {
+    const failed = offerQueries.filter((query) => query.isError && query.data == null);
+    if (failed.length === 0) return undefined;
+
+    const delay = Math.max(...failed.map((query) => throttleRetryMs(query.error)));
+    const timer = window.setTimeout(() => {
+      failed.forEach((query) => {
+        void query.refetch();
+      });
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    variantsQuery.isError,
+    variantsQuery.error,
+    variantsQuery.data,
+    imagesQuery.isError,
+    imagesQuery.error,
+    imagesQuery.data,
+    currenciesQuery.isError,
+    currenciesQuery.error,
+    currenciesQuery.data,
+    categoriesQuery.isError,
+    categoriesQuery.error,
+    categoriesQuery.data,
+    subcategoriesQuery.isError,
+    subcategoriesQuery.error,
+    subcategoriesQuery.data,
+  ]);
 
   const facetData = useMemo(() => {
     const brands = (brandsQuery.data ?? []).filter((item) => {
@@ -130,9 +175,6 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
 
     const categories = categoriesQuery.data ?? [];
     const categoryIdBySlug = new Map(categories.map((item) => [item.slug, item.id]));
-    const clothingId = categoryIdBySlug.get('clothing');
-    const shoesId = categoryIdBySlug.get('shoes');
-    const accessoriesId = categoryIdBySlug.get('accessories');
 
     const subcategories = (subcategoriesQuery.data ?? [])
       .filter((item) => {
@@ -142,12 +184,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
       })
       .filter((item) => {
         if (category === 'all') return true;
-        if (category === 'fragrances') return isFragranceSubcategory(item);
-        if (category === 'accessories') {
-          return item.category === accessoriesId && !isFragranceSubcategory(item);
-        }
-        if (category === 'shoes') return item.category === shoesId;
-        return item.category === clothingId || item.category === shoesId;
+        return matchesRouteCategory(category, item, categoryIdBySlug);
       });
 
     const colors = (colorsQuery.data ?? []).filter((item) => {
@@ -167,7 +204,11 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     category,
   ]);
 
+  const offersReady = offerQueries.every((query) => query.isSuccess);
+
   const products = useMemo(() => {
+    if (!offersReady) return [];
+
     // Безопасная фильтрация продуктов (проверяет наличие полей is_active / is_hidden)
     const apiProducts = (productsQuery.data ?? []).filter((product) => {
       const p = product as unknown as { is_active?: boolean; is_hidden?: boolean };
@@ -203,12 +244,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         if (category === 'all') return true;
 
         const subcategory = subcategoryById.get(Number(product.subcategory));
-        const productVariants = variants.filter(
-          (variant) => Number(variant.product) === Number(product.id),
-        );
-        const genders = productVariants.map((variant) => variant.gender);
-
-        return matchesRouteCategory(category, product.name, subcategory, categoryIdBySlug, genders);
+        return matchesRouteCategory(category, subcategory, categoryIdBySlug);
       })
       .map((product) => {
         const subcategory = subcategoryById.get(Number(product.subcategory));
@@ -321,6 +357,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
 
     return sortProducts(filtered, filters.sort);
   }, [
+    offersReady,
     productsQuery.data,
     brandsQuery.data,
     subcategoriesQuery.data,

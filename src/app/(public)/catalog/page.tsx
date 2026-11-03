@@ -5,9 +5,9 @@ import CatalogPage from '@/features/catalog/ui/CatalogPage/CatalogPage';
 import { getDictionary } from '@/i18n/dictionaries';
 import { defaultLocale } from '@/i18n/config';
 
-export function generateMetadata(): Metadata {
-  return { title: getDictionary(defaultLocale).catalog.title };
-}
+export const metadata: Metadata = {
+  title: getDictionary(defaultLocale).catalog.title,
+};
 
 export default function CatalogIndexPage() {
   return (

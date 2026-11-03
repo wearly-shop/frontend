@@ -442,7 +442,7 @@ export default function Product() {
             {t.product.youMayAlsoLike}
           </h2>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 md:gap-5">
             {relatedProducts.map((item) => (
               <ClothingProductCard key={item.id} product={item} />
             ))}

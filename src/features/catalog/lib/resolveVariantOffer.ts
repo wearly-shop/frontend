@@ -18,6 +18,77 @@ export function parseMoneyAmount(value: unknown): number | undefined {
   return undefined;
 }
 
+function offerForVariant(
+  variant: ProductVariant,
+  currencies: CurrencyAmount[] | undefined,
+): { amount: number; currency: string } | undefined {
+  const rows = (currencies ?? []).filter(
+    (item) =>
+      Number(item.product_variant) === Number(variant.id) && parseMoneyAmount(item.amount) != null,
+  );
+  const fromCurrency =
+    rows.find((item) => (item.currency_code || 'USD') === 'USD') ??
+    rows.sort(
+      (a, b) => (parseMoneyAmount(a.amount) ?? 0) - (parseMoneyAmount(b.amount) ?? 0),
+    )[0];
+  if (fromCurrency) {
+    return {
+      amount: parseMoneyAmount(fromCurrency.amount) as number,
+      currency: fromCurrency.currency_code || 'USD',
+    };
+  }
+
+  const amount = parseMoneyAmount(variant.price);
+  if (amount == null) return undefined;
+  return { amount, currency: 'USD' };
+}
+
+export function resolvePurchasableVariant(args: {
+  variants: ProductVariant[];
+  currencies?: CurrencyAmount[];
+  preferredVariantId?: number;
+  colorsById: Map<number, { name: string }>;
+  sizesById: Map<number, { name: string }>;
+}): {
+  variantId: number;
+  price: number;
+  currency: string;
+  sku: string;
+  color: string;
+  size: string;
+} | undefined {
+  const inStock = args.variants.filter((variant) => variant.stock > 0);
+  if (inStock.length === 0) return undefined;
+
+  const preferred =
+    args.preferredVariantId == null
+      ? undefined
+      : inStock.find((variant) => Number(variant.id) === Number(args.preferredVariantId));
+
+  const priced = inStock
+    .map((variant) => ({ variant, offer: offerForVariant(variant, args.currencies) }))
+    .filter(
+      (item): item is { variant: ProductVariant; offer: { amount: number; currency: string } } =>
+        item.offer != null,
+    )
+    .sort((a, b) => a.offer.amount - b.offer.amount);
+
+  const preferredOffer = preferred ? offerForVariant(preferred, args.currencies) : undefined;
+  const chosen =
+    preferred && preferredOffer ? { variant: preferred, offer: preferredOffer } : priced[0];
+
+  if (!chosen?.offer) return undefined;
+
+  return {
+    variantId: Number(chosen.variant.id),
+    price: chosen.offer.amount,
+    currency: chosen.offer.currency,
+    sku: chosen.variant.sku,
+    color: args.colorsById.get(Number(chosen.variant.color))?.name ?? '',
+    size: args.sizesById.get(Number(chosen.variant.size))?.name ?? '',
+  };
+}
+
 export function resolveVariantPrice(args: {
   variants: ProductVariant[];
   currencies?: CurrencyAmount[];

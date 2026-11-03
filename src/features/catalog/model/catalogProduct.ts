@@ -3,7 +3,7 @@ import type {
   CatalogProductGroup,
 } from '@/features/catalog/model/catalogCategory';
 import type { ProductColorOption } from '@/entities/product/model/types';
-import type { ProductVariantGender } from '@/store/types';
+import type { CartItem, ProductVariantGender } from '@/store/types';
 
 export type CatalogProduct = {
   id: string;
@@ -31,4 +31,5 @@ export type CatalogProduct = {
   colorIds?: number[];
   sizeIds?: number[];
   priceValue?: number;
+  cartLine?: Omit<CartItem, 'quantity'>;
 };

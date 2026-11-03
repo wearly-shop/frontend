@@ -19,7 +19,7 @@ type FooterColumn = {
 };
 
 const linkClass =
-  'cursor-pointer text-sm leading-normal font-normal text-white no-underline transition-opacity duration-200 hover:opacity-75 md:text-base';
+  'cursor-pointer text-sm leading-snug font-normal text-white/75 no-underline transition-opacity duration-200 hover:text-white';
 
 function FooterLink({
   href,
@@ -54,20 +54,10 @@ export default function Footer() {
   const footerColumns: FooterColumn[] = useMemo(
     () => [
       {
-        title: t.footer.columns.company.title,
+        title: t.footer.columns.info.title,
         links: [
-          { label: t.footer.columns.company.aboutUs, href: '/about' },
-          { label: t.footer.columns.company.careers, href: '/careers' },
-          { label: t.footer.columns.company.contacts, href: '/contacts' },
-        ],
-      },
-      {
-        title: t.footer.columns.helpCenter.title,
-        links: [
-          { label: t.footer.columns.helpCenter.shipping, href: '/shipping' },
-          { label: t.footer.columns.helpCenter.returns, href: '/returns' },
-          { label: t.footer.columns.helpCenter.faq, href: '/faq' },
-          { label: t.footer.columns.helpCenter.sizeGuide, href: '/size-guide' },
+          { label: t.footer.columns.info.contacts, href: '/contacts' },
+          { label: t.footer.columns.info.shippingReturns, href: '/shipping' },
         ],
       },
       {
@@ -75,7 +65,6 @@ export default function Footer() {
         links: [
           { label: t.footer.columns.legal.privacyPolicy, href: '/privacy' },
           { label: t.footer.columns.legal.terms, href: '/terms' },
-          { label: t.footer.columns.legal.cookies, href: '/cookies' },
         ],
       },
       {
@@ -86,11 +75,6 @@ export default function Footer() {
             href: '/instagram',
             icon: '/icons/Instagram.svg',
           },
-          {
-            label: t.footer.columns.social.facebook,
-            href: '/facebook',
-            icon: '/icons/Facebook.svg',
-          },
           { label: t.footer.columns.social.tiktok, href: '/tiktok', icon: '/icons/TikTok.svg' },
         ],
       },
@@ -98,81 +82,74 @@ export default function Footer() {
     [t],
   );
 
-  const links = (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4 md:gap-x-8 md:gap-y-6">
-      {footerColumns.map((column) => (
-        <div key={column.title} className="flex flex-col gap-4">
-          <h2 className="m-0 font-(family-name:--font-unbounded) text-lg leading-tight font-bold text-white md:text-xl">
-            {column.title}
-          </h2>
-          <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {column.links.map((link) => (
-              <li key={link.label}>
-                <FooterLink
-                  href={link.href}
-                  className={link.icon ? `${linkClass} inline-flex items-center gap-2` : linkClass}
-                >
-                  {link.icon ? (
-                    <>
-                      <Image src={link.icon} alt="" width={24} height={24} aria-hidden />
-                      <span>{link.label}</span>
-                    </>
-                  ) : (
-                    link.label
-                  )}
-                </FooterLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+  const paymentIcons = (
+    <div className="flex items-center justify-start gap-2">
+      <Image src="/icons/applepay.svg" alt="Apple Pay" width={40} height={26} className="h-6 w-auto" />
+      <Image src="/icons/master-card.svg" alt="Mastercard" width={40} height={26} className="h-6 w-auto" />
+      <Image src="/icons/visa-1.svg" alt="Visa" width={40} height={26} className="h-6 w-auto" />
     </div>
   );
 
   return (
-    <footer className="bg-[#121212] py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))] font-(family-name:--font-pt-sans-caption) text-white md:py-12 md:pb-10">
+    <footer className="bg-[#111111] py-8 pb-[max(2rem,env(safe-area-inset-bottom))] font-(family-name:--font-pt-sans-caption) text-white md:py-10">
       <div className="layout-container mx-auto box-border w-full max-w-[1440px]">
-        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:grid-rows-[1fr_auto_auto] lg:items-stretch lg:gap-x-24 lg:gap-y-0">
-          <div className="order-1 flex flex-col gap-4 lg:col-start-1 lg:row-start-1 lg:min-h-full lg:gap-0">
-            <Link href="/" className="mb-0 inline-flex max-w-full lg:mb-20" aria-label="WEARLY — home">
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-x-16">
+          <div className="flex max-w-[420px] flex-col gap-8">
+            <Link href="/" className="inline-flex max-w-full" aria-label="WEARLY — home">
               <img
                 src="/icons/WEARLY.svg"
                 alt="WEARLY Logo"
-                width={270}
-                height={50}
-                className="block h-auto w-[min(100%,200px)] md:w-[270px]"
+                width={210}
+                height={38}
+                className="block h-auto w-[180px] md:w-[210px]"
               />
             </Link>
-            <h2 className="m-0 hidden font-(family-name:--font-unbounded) text-2xl leading-tight font-bold tracking-tight whitespace-nowrap lg:block">
-              {t.footer.newsletterTitle}
-            </h2>
-            <div className="hidden min-h-6 flex-1 lg:block" aria-hidden />
-          </div>
 
-          <div className="order-2 lg:col-start-2 lg:row-start-1 lg:flex lg:min-h-full lg:flex-col lg:pl-8">
-            {links}
-            <div className="hidden min-h-6 flex-1 lg:block" aria-hidden />
-          </div>
-
-          <div className="order-3 flex flex-col gap-4 lg:col-span-2 lg:row-start-2 lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:items-end lg:gap-x-24 lg:gap-y-0">
-            <div className="flex flex-col gap-4 lg:gap-0">
-              <h2 className="m-0 font-(family-name:--font-unbounded) text-xl leading-tight font-bold tracking-tight lg:hidden">
+            <div className="flex flex-col gap-3">
+              <h2 className="m-0 font-(family-name:--font-unbounded) text-xl leading-none font-medium tracking-tight whitespace-nowrap">
                 {t.footer.newsletterTitle}
               </h2>
               <NewsletterForm />
             </div>
-            <div className="hidden h-0 w-full border-b border-white lg:block lg:pl-8" aria-hidden />
+
+            <p className="m-0 text-sm leading-normal text-white/80">{t.footer.copyright}</p>
           </div>
 
-          <div className="order-4 flex flex-col gap-6 lg:col-span-2 lg:row-start-3 lg:mt-4 lg:grid lg:grid-cols-[420px_minmax(0,1fr)] lg:items-center lg:gap-x-24">
-            <p className="m-0 text-base leading-normal font-normal text-white">
-              {t.footer.copyright}
-            </p>
-            <div className="flex items-center justify-start gap-3 lg:pl-8">
-              <Image src="/icons/applepay.svg" alt="Apple Pay" width={40} height={40} />
-              <Image src="/icons/master-card.svg" alt="Mastercard" width={40} height={40} />
-              <Image src="/icons/visa-1.svg" alt="Visa" width={40} height={40} />
+          <div className="lg:justify-self-end">
+          <nav aria-label="Footer">
+            <div className="grid grid-cols-3 gap-x-8 sm:gap-x-12">
+              {footerColumns.map((column) => (
+                <div key={column.title} className="flex w-[128px] flex-col gap-3">
+                  <h2 className="m-0 font-(family-name:--font-unbounded) text-sm leading-tight font-medium text-white">
+                    {column.title}
+                  </h2>
+                  <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                    {column.links.map((link) => (
+                      <li key={link.label}>
+                        <FooterLink
+                          href={link.href}
+                          className={
+                            link.icon ? `${linkClass} inline-flex items-center gap-2` : linkClass
+                          }
+                        >
+                          {link.icon ? (
+                            <>
+                              <Image src={link.icon} alt="" width={16} height={16} aria-hidden />
+                              <span>{link.label}</span>
+                            </>
+                          ) : (
+                            link.label
+                          )}
+                        </FooterLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
+          </nav>
+
+          <div className="mt-5 border-t border-white pt-4">{paymentIcons}</div>
           </div>
         </div>
       </div>

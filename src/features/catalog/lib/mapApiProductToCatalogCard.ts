@@ -8,6 +8,7 @@ import { buildProductHref } from '@/features/catalog/lib/buildProductHref';
 import {
   formatCatalogPrice,
   pickMainImageUrl,
+  resolvePurchasableVariant,
   resolveVariantPrice,
 } from '@/features/catalog/lib/resolveVariantOffer';
 import type {
@@ -97,6 +98,17 @@ export function mapApiProductToCatalogCard({
       ? product.is_active
       : productVariants.some((variant) => variant.stock > 0);
 
+  const mainImage = [...productImages].sort(
+    (a, b) => Number(b.is_main) - Number(a.is_main) || a.sort_order - b.sort_order,
+  )[0];
+  const purchasable = resolvePurchasableVariant({
+    variants: productVariants,
+    currencies,
+    preferredVariantId: mainImage ? Number(mainImage.product_variant) : undefined,
+    colorsById,
+    sizesById,
+  });
+
   return {
     id: String(product.id),
     slug: product.slug,
@@ -125,5 +137,20 @@ export function mapApiProductToCatalogCard({
       categoryIdBySlug,
     }),
     stockTotal: productVariants.reduce((sum, variant) => sum + variant.stock, 0),
+    cartLine: purchasable
+      ? {
+          productId,
+          variantId: purchasable.variantId,
+          brand: brand?.name ?? '',
+          title: product.name,
+          price: purchasable.price,
+          currency: purchasable.currency,
+          imageSrc: image.src,
+          imageAlt: image.alt,
+          sku: purchasable.sku,
+          color: purchasable.color,
+          size: purchasable.size,
+        }
+      : undefined,
   };
 }

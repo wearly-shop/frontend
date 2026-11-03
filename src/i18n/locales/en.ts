@@ -15,6 +15,8 @@ const en = {
     openMenu: 'Open menu',
     closeMenu: 'Close menu',
     menu: 'Menu',
+    catalogMenuAriaLabel: 'Catalog categories',
+    viewFullCatalog: 'View the full catalog',
     shopMenuAriaLabel: 'Shop navigation',
     shopMenu: {
       shop: 'Shop',
@@ -158,11 +160,25 @@ const en = {
     pressMedia: 'FOLLOW US',
     pressHandle: '@wearlystore',
     wearly: '#WEARLY',
+    benefitsTitle: 'Benefits',
     benefits: {
       worldwideShipping: 'Worldwide Shipping',
       freeReturns: 'Free Returns',
       secureCheckout: 'Secure Checkout',
       liveStyleAdvice: 'Live Style Advice',
+    },
+    fragranceBanner: {
+      eyebrow: 'Evening fragrance',
+      title: 'Tobacco Vanille',
+      description: 'Warm tobacco, vanilla and sweet spice. A close scent with a long, soft trail.',
+      cta: 'Shop the scent',
+      imageAlt: 'Tobacco Vanille eau de parfum bottle',
+    },
+    shoesBanner: {
+      title: 'Shoes',
+      description: 'Boots, heels and everyday pairs. Leather, suede and clean lines for the city.',
+      cta: 'Shop shoes',
+      imageAlt: 'A row of boots, heels and sneakers',
     },
     hero: {
       imageAlt: 'Urban fashion editorial',
@@ -210,9 +226,10 @@ const en = {
       cta: 'Explore The Campaign',
     },
     topBanner: {
-      text: 'New here? Sign up and get $15 off your first order',
-      textMobile: 'New here? Sign up and get $15 off your first order',
-      close: 'Close banner',
+      brand: 'Wearly',
+      beforeCode: 'is open! Use',
+      code: 'WELCOME10',
+      afterCode: 'for 10% off your first order!',
     },
     shopByItems: {
       women: { label: 'Women', imageAlt: 'Shop women' },
@@ -326,29 +343,19 @@ const en = {
     subscribeAria: 'Subscribe to newsletter',
     copyright: '© 2026 WEARLY. All rights reserved.',
     columns: {
-      company: {
-        title: 'Company',
-        aboutUs: 'About Us',
-        careers: 'Careers',
+      info: {
+        title: 'Info',
         contacts: 'Contacts',
-      },
-      helpCenter: {
-        title: 'Help Center',
-        shipping: 'Shipping',
-        returns: 'Returns',
-        faq: 'FAQ',
-        sizeGuide: 'Size Guide',
+        shippingReturns: 'Shipping & Returns',
       },
       legal: {
         title: 'Legal',
         privacyPolicy: 'Privacy Policy',
         terms: 'Terms',
-        cookies: 'Cookies',
       },
       social: {
         title: 'Social',
         instagram: 'Instagram',
-        facebook: 'Facebook',
         tiktok: 'TikTok',
       },
     },
@@ -360,6 +367,75 @@ const en = {
   infoPage: {
     backToHome: '← Back to home',
     open: 'Open {title}',
+  },
+  supportPages: {
+    contacts: {
+      supportTitle: 'Customer Support',
+      emailLabel: 'Email',
+      email: 'support@wearlyshop.com',
+      hoursLabel: 'Business Hours',
+      hours: 'Monday–Friday, 9:00 AM–5:00 PM',
+      responseLabel: 'Response Time',
+      response: 'We aim to respond to all inquiries within 1–2 business days.',
+      helpTitle: 'How Can We Help?',
+      helpIntro: 'Contact us for assistance with:',
+      helpItems: [
+        'Order status and delivery',
+        'Returns and exchanges',
+        'Product information and sizing',
+        'Payments and refunds',
+        'General inquiries',
+      ],
+      orderNote:
+        "Please include your order number in your message if you're contacting us about an existing order.",
+      closing: 'We look forward to hearing from you!',
+      signoff: 'Wearly Shop — Style Made Simple.',
+    },
+    shipping: {
+      policyTitle: 'Shipping Policy',
+      optionsTitle: 'Delivery Options',
+      standardLabel: 'Standard Shipping',
+      standardValue: 'Delivery within 3–5 business days.',
+      expressLabel: 'Express Shipping',
+      expressValue: 'Delivery within 2–4 business days.',
+      freeLabel: 'Free Shipping',
+      freeValue: 'Enjoy free express shipping on orders over $100.',
+      processingTitle: 'Order Processing',
+      processingBody:
+        'Orders are processed within 1–2 business days. Once your order has been shipped, you will receive a confirmation email with tracking information, if available.',
+      infoTitle: 'Delivery Information',
+      infoBody:
+        'Please ensure that your shipping address and contact details are correct when placing your order. Delivery times are estimates and may vary depending on your location and circumstances beyond our control.',
+      questionBefore: 'If you have any questions about your delivery, please contact our ',
+      questionLink: 'customer support team',
+      questionAfter: '.',
+      closing: 'Thank you for shopping with Wearly Shop!',
+      returnsTitle: 'Returns & Refunds',
+      returnsIntro:
+        "At Wearly Shop, your satisfaction is our priority. If your purchase isn't quite right, we're here to help.",
+      returnPolicyTitle: 'Return Policy',
+      returnPolicyBody:
+        'You may return or exchange any eligible item within 14 days of receiving your order, provided it is unused, in its original condition, and with all original tags and packaging intact.',
+      howTitle: 'How to Return an Item',
+      stepOneBefore: 'Contact our ',
+      stepOneLink: 'customer support team',
+      stepOneAfter: ' to initiate your return.',
+      stepTwo: 'Provide your order number and the reason for your return.',
+      stepThree: 'Follow the return instructions provided by our team.',
+      refundsTitle: 'Refunds',
+      refundsBody:
+        'Once we receive and inspect your returned item, we will notify you about the status of your refund. Approved refunds will be issued to your original payment method.',
+      exchangesTitle: 'Exchanges',
+      exchangesBody:
+        'If you would like a different size or item, please contact us to check availability and arrange an exchange.',
+      damagedTitle: 'Damaged or Incorrect Items',
+      damagedBody:
+        'If you receive a damaged, defective, or incorrect item, please contact us as soon as possible so we can help resolve the issue.',
+      returnsQuestionBefore: 'For any questions about returns or refunds, please contact our ',
+      returnsQuestionLink: 'customer support team',
+      returnsQuestionAfter: '.',
+      returnsClosing: 'Thank you for choosing Wearly Shop!',
+    },
   },
   stub: {
     wishlist: {
@@ -383,6 +459,14 @@ const en = {
       cta: 'Browse catalog',
     },
   },
+  salesPage: {
+    title: 'Sales',
+    empty: 'There are no discounts right now.',
+    loadError: 'Could not load discounts. Please try again.',
+    notFound: 'This discount is not available.',
+    back: '← All discounts',
+    until: 'Until {date}',
+  },
   infoPages: {
     about: {
       title: 'About Us',
@@ -397,12 +481,12 @@ const en = {
     contacts: {
       title: 'Contacts',
       description:
-        'Need help? Contact details and support hours will be published on this page soon.',
+        "We're here to help! Whether you have a question about a product, need assistance with an order, or want to learn more about our services, we'd love to hear from you.",
     },
     shipping: {
-      title: 'Shipping',
+      title: 'Shipping & Returns',
       description:
-        'Information about delivery options, timelines, and tracking will be available here soon.',
+        'At Wearly Shop, we want your shopping experience to be simple and enjoyable. We carefully prepare every order to ensure your items arrive safely and on time.',
     },
     returns: {
       title: 'Returns',

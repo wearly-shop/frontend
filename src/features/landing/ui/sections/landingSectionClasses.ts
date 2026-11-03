@@ -5,7 +5,7 @@ export const landingSection = {
   sectionTitle:
     'm-0 font-(family-name:--font-unbounded) text-[18px] font-medium tracking-wide text-black/60 md:text-[20px]',
   sectionContent: 'mx-auto w-full max-w-[1280px]',
-  productGrid: 'grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3',
+  productGrid: 'grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 md:gap-5',
   imageGrid: 'grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 md:gap-5',
   viewAll:
     'inline-flex min-h-11 shrink-0 items-center font-(family-name:--font-pt-sans-caption) text-[14px] font-normal text-dark no-underline transition-opacity hover:opacity-60',

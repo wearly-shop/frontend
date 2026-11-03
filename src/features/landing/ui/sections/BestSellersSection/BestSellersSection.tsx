@@ -28,7 +28,7 @@ export default function BestSellersSection() {
 
         {isLoading ? (
           <p className="py-10 text-center text-dark/60">{t.common.loading}</p>
-        ) : isError && visibleProducts.length === 0 ? (
+        ) : isError ? (
           <p className="py-10 text-center text-dark/60">{t.catalog.loadError}</p>
         ) : visibleProducts.length === 0 ? (
           <p className="py-10 text-center text-dark/60">{t.catalog.empty}</p>
@@ -42,6 +42,8 @@ export default function BestSellersSection() {
                 image={product.image}
                 title={product.title}
                 price={product.price}
+                addToCartLine={product.cartLine ?? null}
+                relaxed
               />
             ))}
           </div>

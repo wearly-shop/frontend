@@ -163,7 +163,7 @@ export default function CatalogPage({ category }: CatalogPageProps) {
 
         {isLoading ? (
           <p className="py-16 text-center text-dark/60">{t.common.loading}</p>
-        ) : isError && products.length === 0 ? (
+        ) : isError ? (
           <p className="py-16 text-center text-dark/60">{t.catalog.loadError}</p>
         ) : products.length === 0 ? (
           <p className="py-16 text-center text-dark/60">{t.catalog.empty}</p>

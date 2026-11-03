@@ -273,6 +273,16 @@ export interface ProductImageRecord {
   sort_order: number;
 }
 
+export interface Discount {
+  id: number;
+  product_variant: number;
+  discount_type: string;
+  amount: string;
+  start_at: string;
+  end_at: string;
+  is_active: boolean;
+}
+
 export interface CurrencyAmount {
   id: number;
   product_variant: number;
