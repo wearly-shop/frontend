@@ -18,7 +18,7 @@ type MobileNavProps = {
   onClose: () => void;
 };
 
-type AccordionKey = 'brands' | 'shop' | null;
+type AccordionKey = 'brands' | 'catalog' | null;
 
 export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
   const { t } = useTranslation();
