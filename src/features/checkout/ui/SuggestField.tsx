@@ -7,6 +7,8 @@ export type SuggestOption = {
   id: string;
   label: string;
   hint?: string;
+  source?: string;
+  hintSource?: string;
 };
 
 type SuggestFieldProps = {

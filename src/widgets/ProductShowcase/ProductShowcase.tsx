@@ -58,7 +58,6 @@ interface ProductShowcaseProps {
   variantId?: number;
 }
 
-const SIDEBAR_ANIMATION_DURATION_MS = 300;
 const IMAGE_MODAL_ANIMATION_DURATION_MS = 360;
 
 export default function ProductShowcase({
@@ -112,21 +111,17 @@ export default function ProductShowcase({
 
   const infoTabs = useMemo(
     () => [
-      { id: 'materials', ...t.product.infoTabs.materials },
-      { id: 'measurements', ...t.product.infoTabs.measurements },
-      { id: 'packaging', ...t.product.infoTabs.packaging },
-      { id: 'shipping', ...t.product.infoTabs.shipping },
+      { id: 'qualityCare', ...t.product.infoTabs.qualityCare },
+      { id: 'deliveryReturns', ...t.product.infoTabs.deliveryReturns },
     ],
     [t],
   );
 
-  const [isSidebarRendered, setIsSidebarRendered] = useState(false);
-  const [isSidebarVisible, setIsSidebarVisible] = useState(false);
   const [activePreviewIndex, setActivePreviewIndex] = useState(0);
   const [isImageModalRendered, setIsImageModalRendered] = useState(false);
   const [isImageModalVisible, setIsImageModalVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<string | null>(null);
+  const [openTabs, setOpenTabs] = useState<Record<string, boolean>>({});
 
   const previewImages = useMemo(() => {
     const allImages = [images.main.front, images.main.back, ...images.gallery].filter(
@@ -195,50 +190,17 @@ export default function ProductShowcase({
     setSelectedImageIndex((prev) => (prev === previewImages.length - 1 ? 0 : prev + 1));
   };
 
-  const handleOpenSidebar = (tabId: string) => {
-    setActiveTab(tabId);
-
-    if (isSidebarRendered) {
-      setIsSidebarVisible(true);
-      return;
-    }
-
-    setIsSidebarRendered(true);
-    window.requestAnimationFrame(() => {
-      setIsSidebarVisible(true);
-    });
-  };
-
-  const handleCloseSidebar = () => {
-    setIsSidebarVisible(false);
-  };
-
   const handleToggleTab = (tabId: string) => {
-    setActiveTab((prev) => (prev === tabId ? null : tabId));
+    setOpenTabs((prev) => ({ ...prev, [tabId]: !prev[tabId] }));
   };
 
   useEffect(() => {
-    document.body.style.overflow = isSidebarRendered || isImageModalRendered ? 'hidden' : '';
+    document.body.style.overflow = isImageModalRendered ? 'hidden' : '';
 
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isImageModalRendered, isSidebarRendered]);
-
-  useEffect(() => {
-    if (!isSidebarRendered || isSidebarVisible) {
-      return;
-    }
-
-    const closeTimeout = window.setTimeout(() => {
-      setIsSidebarRendered(false);
-      setActiveTab(null);
-    }, SIDEBAR_ANIMATION_DURATION_MS);
-
-    return () => {
-      window.clearTimeout(closeTimeout);
-    };
-  }, [isSidebarRendered, isSidebarVisible]);
+  }, [isImageModalRendered]);
 
   useEffect(() => {
     if (!isImageModalRendered || isImageModalVisible) {
@@ -451,102 +413,53 @@ export default function ProductShowcase({
           </div>
 
           <div className="flex flex-col border-t border-black/10">
-            {infoTabs.map((tab) => (
-              <button
-                type="button"
-                key={tab.id}
-                className="flex w-full items-center justify-between border-b border-black/10 bg-transparent py-4 text-left font-sans text-[16px] leading-[1.2] text-black transition-opacity duration-200 hover:opacity-70"
-                onClick={() => handleOpenSidebar(tab.id)}
-              >
-                <span>{tab.label}</span>
-                <span className="text-[20px] leading-none">{'>'}</span>
-              </button>
-            ))}
+            {infoTabs.map((tab) => {
+              const isOpen = Boolean(openTabs[tab.id]);
+              const panelId = `product-info-${tab.id}`;
+
+              return (
+                <div key={tab.id} className="border-b border-black/10">
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between bg-transparent py-4 text-left font-sans text-[16px] leading-[1.2] text-black transition-opacity duration-200 hover:opacity-70"
+                    onClick={() => handleToggleTab(tab.id)}
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block origin-center text-[20px] leading-none transition-transform duration-300 ease-out ${
+                        isOpen ? 'rotate-90' : 'rotate-0'
+                      }`}
+                    >
+                      {'>'}
+                    </span>
+                  </button>
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-hidden={!isOpen}
+                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p
+                        className={`m-0 pb-4 font-sans text-[14px] leading-[1.6] text-black/70 transition-transform duration-300 ease-out ${
+                          isOpen ? 'translate-y-0' : 'translate-y-3'
+                        }`}
+                      >
+                        {tab.content}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
-
-      {isSidebarRendered && (
-        <>
-          <div
-            className={`fixed inset-0 z-110 bg-black/10 transition-[opacity,backdrop-filter] duration-300 ${
-              isSidebarVisible ? 'opacity-100 backdrop-blur-sm' : 'opacity-0 backdrop-blur-none'
-            }`}
-            onClick={handleCloseSidebar}
-          />
-
-          <div
-            className={`fixed inset-y-0 right-0 z-111 flex h-dvh w-full max-w-full flex-col bg-white px-5 py-6 shadow-[-4px_0_24px_rgb(0_0_0/10%)] transition-transform duration-300 ease-out sm:max-w-135 sm:px-10 sm:py-7 ${
-              isSidebarVisible ? 'translate-x-0' : 'translate-x-full'
-            }`}
-          >
-            <div className="mb-8 flex items-start justify-between gap-4 border-b border-black/10 pb-5">
-              <div>
-                <p className="mb-2 font-heading text-[24px] leading-[1.2] font-light text-black">
-                  {t.product.info}
-                </p>
-                <p className="mb-0 font-sans text-[12px] leading-[1.4] text-black/60">{title}</p>
-              </div>
-              <button
-                type="button"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-black bg-white transition-transform duration-200 hover:scale-105"
-                onClick={handleCloseSidebar}
-                aria-label={t.product.aria.closeInfo}
-              >
-                <span className="relative block h-5 w-5">
-                  <span className="absolute top-1/2 left-0 h-px w-5 -translate-y-1/2 rotate-45 bg-black" />
-                  <span className="absolute top-1/2 left-0 h-px w-5 -translate-y-1/2 -rotate-45 bg-black" />
-                </span>
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <div className="flex flex-col">
-                {infoTabs.map((tab) => (
-                  <div key={tab.id} className="border-b border-black/10 py-5">
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between bg-transparent text-left font-sans text-[16px] leading-[1.2] font-normal text-black"
-                      onClick={() => handleToggleTab(tab.id)}
-                      aria-expanded={activeTab === tab.id}
-                    >
-                      {tab.label}
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-5 w-5 items-center justify-center"
-                      >
-                        <span
-                          className={`h-2.5 w-2.5 border-r border-b border-black transition-transform duration-300 ${
-                            activeTab === tab.id
-                              ? '-translate-y-px rotate-[-135deg]'
-                              : 'translate-y-px rotate-45'
-                          }`}
-                        />
-                      </span>
-                    </button>
-                    <div
-                      aria-hidden={activeTab !== tab.id}
-                      className={`grid transition-[grid-template-rows,opacity] duration-300 ${
-                        activeTab === tab.id
-                          ? 'grid-rows-[1fr] opacity-100'
-                          : 'grid-rows-[0fr] opacity-0'
-                      }`}
-                    >
-                      <div
-                        className={`overflow-hidden font-sans text-[14px] leading-[1.6] text-black/70 transition-[transform,margin-top] duration-300 ${
-                          activeTab === tab.id ? 'mt-4 translate-y-0' : '-translate-y-2 mt-0'
-                        }`}
-                      >
-                        <p className="m-0">{tab.content}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
 
       {isImageModalRendered && previewImages[selectedImageIndex] && (
         <div

@@ -30,9 +30,3 @@ export const phoneCountries: PhoneCountry[] = [
 export function flagImageSrc(iso: string) {
   return `/images/flags/${iso.toLowerCase()}.png`;
 }
-
-export const deliveryCountries = phoneCountries.map((country) => ({
-  id: country.iso,
-  nameEn: country.nameEn,
-  nameUk: country.nameUk,
-}));

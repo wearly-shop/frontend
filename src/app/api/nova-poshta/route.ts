@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { localizeNovaPoshta, toNovaPoshtaSearch } from '@/features/checkout/lib/novaPoshtaText';
+
 const NP_URL = 'https://api.novaposhta.ua/v2.0/json/';
 const CITY_LETTERS = 'абвгдеєжзиіїйклмнопрстуфхцчшщьюя'.split('');
 
@@ -91,15 +93,33 @@ export async function GET(request: NextRequest) {
   try {
     if (kind === 'cities') {
       if (query) {
-        const data = await callNovaPoshta('getCities', {
-          FindByString: query,
-          Limit: '30',
-          Page: '1',
+        const npQuery = toNovaPoshtaSearch(query);
+        const data = npQuery
+          ? await callNovaPoshta('getCities', {
+              FindByString: npQuery,
+              Limit: '30',
+              Page: '1',
+            })
+          : [];
+        const unique = new Map<string, CityItem>();
+        data.forEach((city) => {
+          const item = mapCity(city);
+          if (item.id && item.label) unique.set(item.id, item);
         });
-        const items = data
-          .map(mapCity)
-          .filter((item) => item.id && item.label)
-          .sort((a, b) => a.label.localeCompare(b.label, 'uk'));
+
+        if (/[A-Za-z]/.test(query) && unique.size === 0) {
+          const needle = query.trim().toLowerCase();
+          const indexed = await loadCityIndex();
+          indexed.forEach((item) => {
+            if (unique.has(item.id)) return;
+            const localized = localizeNovaPoshta(item.label, 'en').toLowerCase();
+            if (localized.includes(needle) || item.label.toLowerCase().includes(needle)) {
+              unique.set(item.id, item);
+            }
+          });
+        }
+
+        const items = [...unique.values()].sort((a, b) => a.label.localeCompare(b.label, 'uk'));
         return NextResponse.json({ items });
       }
 
@@ -113,13 +133,13 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ items: [] });
       }
 
+      const npQuery = toNovaPoshtaSearch(query);
       const properties: Record<string, string> = {
         CityRef: cityRef,
-        Limit: query ? '40' : '100',
+        Limit: npQuery ? '40' : '100',
         Page: '1',
-        Language: 'UA',
       };
-      if (query) properties.FindByString = query;
+      if (npQuery) properties.FindByString = npQuery;
 
       const data = await callNovaPoshta('getWarehouses', properties);
       const items = data

@@ -2,16 +2,17 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import OrderShippedDialog from '@/features/checkout/ui/OrderShippedDialog';
 import SuggestField, { type SuggestOption } from '@/features/checkout/ui/SuggestField';
+import { flagImageSrc, phoneCountries } from '@/features/checkout/lib/phoneCountries';
 import {
-  deliveryCountries,
-  flagImageSrc,
-  phoneCountries,
-} from '@/features/checkout/lib/phoneCountries';
+  localizeArea,
+  localizeNovaPoshta,
+  localizeWarehouseKind,
+} from '@/features/checkout/lib/novaPoshtaText';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import type { RootState } from '@/store/store';
 import { clearCart, removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
@@ -27,7 +28,6 @@ type SavedAddress = {
   phoneIso: string;
   phone: string;
   email: string;
-  countryId: string;
   city: string;
   cityRef: string;
   warehouse: string;
@@ -41,7 +41,6 @@ type FieldErrors = Partial<
     | 'lastName'
     | 'phone'
     | 'email'
-    | 'country'
     | 'city'
     | 'warehouse'
     | 'payment'
@@ -131,13 +130,13 @@ export default function CheckoutPage() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [countryId, setCountryId] = useState('UA');
-  const [countryQuery, setCountryQuery] = useState(locale === 'uk' ? 'Україна' : 'Ukraine');
   const [city, setCity] = useState('');
+  const [citySource, setCitySource] = useState('');
   const [cityRef, setCityRef] = useState('');
   const [cityOptions, setCityOptions] = useState<SuggestOption[]>([]);
   const [citiesLoading, setCitiesLoading] = useState(false);
   const [warehouse, setWarehouse] = useState('');
+  const [warehouseSource, setWarehouseSource] = useState('');
   const [warehouseRef, setWarehouseRef] = useState('');
   const [warehouseOptions, setWarehouseOptions] = useState<SuggestOption[]>([]);
   const [warehousesLoading, setWarehousesLoading] = useState(false);
@@ -163,33 +162,13 @@ export default function CheckoutPage() {
   const total = subtotal - discount + shippingFee;
 
   const selectedPhone = phoneCountries.find((country) => country.iso === phoneIso) ?? phoneCountries[0];
-  const novaPoshtaAvailable = countryId === 'UA';
 
   const applyPhoneCountry = (iso: string) => {
     const country = phoneCountries.find((item) => item.iso === iso);
     if (!country) return;
     setPhoneIso(country.iso);
     setPhoneOpen(false);
-    setCountryId(country.iso);
-    setCountryQuery(locale === 'uk' ? country.nameUk : country.nameEn);
-    setCity('');
-    setCityRef('');
-    setWarehouse('');
-    setWarehouseRef('');
-    setCityOptions([]);
-    setWarehouseOptions([]);
-    setLoadError('');
   };
-
-  const countryOptions = useMemo(() => {
-    const query = countryQuery.trim().toLowerCase();
-    return deliveryCountries
-      .map((country) => ({
-        id: country.id,
-        label: locale === 'uk' ? country.nameUk : country.nameEn,
-      }))
-      .filter((country) => !query || country.label.toLowerCase().includes(query));
-  }, [countryQuery, locale]);
 
   useEffect(() => {
     const raw = window.localStorage.getItem(SAVED_ADDRESS_KEY);
@@ -201,27 +180,35 @@ export default function CheckoutPage() {
       setPhoneIso(saved.phoneIso || 'UA');
       setPhone(saved.phone || '');
       setEmail(saved.email || '');
-      setCountryId(saved.countryId || 'UA');
-      setCity(saved.city || '');
+      setCitySource(saved.city || '');
       setCityRef(saved.cityRef || '');
-      setWarehouse(saved.warehouse || '');
+      setWarehouseSource(saved.warehouse || '');
       setWarehouseRef(saved.warehouseRef || '');
       setNotes(saved.notes || '');
       setSaveAddress(true);
-      const country = deliveryCountries.find((item) => item.id === (saved.countryId || 'UA'));
-      if (country) {
-        setCountryQuery(locale === 'uk' ? country.nameUk : country.nameEn);
-      }
     } catch {
       window.localStorage.removeItem(SAVED_ADDRESS_KEY);
     }
-  }, [locale]);
+  }, []);
 
   useEffect(() => {
-    const country = deliveryCountries.find((item) => item.id === countryId);
-    if (!country) return;
-    setCountryQuery(locale === 'uk' ? country.nameUk : country.nameEn);
-  }, [countryId, locale]);
+    if (citySource) setCity(localizeNovaPoshta(citySource, locale));
+    if (warehouseSource) setWarehouse(localizeNovaPoshta(warehouseSource, locale));
+    setCityOptions((current) =>
+      current.map((option) => ({
+        ...option,
+        label: localizeNovaPoshta(option.source || option.label, locale),
+        hint: option.hintSource ? localizeArea(option.hintSource, locale) : option.hint,
+      })),
+    );
+    setWarehouseOptions((current) =>
+      current.map((option) => ({
+        ...option,
+        label: localizeNovaPoshta(option.source || option.label, locale),
+        hint: option.hintSource ? localizeWarehouseKind(option.hintSource, locale) : option.hint,
+      })),
+    );
+  }, [locale, citySource, warehouseSource]);
 
   useEffect(() => {
     if (!phoneOpen) return undefined;
@@ -245,12 +232,22 @@ export default function CheckoutPage() {
         error?: string;
       };
       if (!response.ok) throw new Error(payload.error || 'failed');
+      const queryLower = query.trim().toLowerCase();
       setCityOptions(
-        (payload.items ?? []).map((item) => ({
-          id: item.id,
-          label: item.label,
-          hint: item.area,
-        })),
+        (payload.items ?? [])
+          .map((item) => ({
+            id: item.id,
+            source: item.label,
+            label: localizeNovaPoshta(item.label, locale),
+            hintSource: item.area,
+            hint: item.area ? localizeArea(item.area, locale) : undefined,
+          }))
+          .filter(
+            (item) =>
+              !queryLower ||
+              item.label.toLowerCase().includes(queryLower) ||
+              (item.source || '').toLowerCase().includes(queryLower),
+          ),
       );
     } catch {
       setCityOptions([]);
@@ -279,12 +276,19 @@ export default function CheckoutPage() {
       const queryLower = query.trim().toLowerCase();
       setWarehouseOptions(
         (payload.items ?? [])
-          .filter((item) => !queryLower || item.label.toLowerCase().includes(queryLower))
           .map((item) => ({
             id: item.id,
-            label: item.label,
-            hint: item.kind,
-          })),
+            source: item.label,
+            label: localizeNovaPoshta(item.label, locale),
+            hintSource: item.kind,
+            hint: item.kind ? localizeWarehouseKind(item.kind, locale) : undefined,
+          }))
+          .filter(
+            (item) =>
+              !queryLower ||
+              item.label.toLowerCase().includes(queryLower) ||
+              (item.source || '').toLowerCase().includes(queryLower),
+          ),
       );
     } catch {
       setWarehouseOptions([]);
@@ -313,7 +317,6 @@ export default function CheckoutPage() {
     if (!lastName.trim()) nextErrors.lastName = t.checkout.required;
     if (!/^\d{7,12}$/.test(phone.replace(/\s/g, ''))) nextErrors.phone = t.checkout.invalidPhone;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = t.checkout.invalidEmail;
-    if (!countryId) nextErrors.country = t.checkout.required;
     if (!cityRef) nextErrors.city = t.checkout.selectCity;
     if (!warehouseRef) nextErrors.warehouse = t.checkout.selectWarehouse;
     if (!payment) nextErrors.payment = t.checkout.selectPayment;
@@ -336,10 +339,9 @@ export default function CheckoutPage() {
         phoneIso,
         phone: phone.trim(),
         email: email.trim(),
-        countryId,
-        city,
+        city: citySource || city.trim(),
         cityRef,
-        warehouse,
+        warehouse: warehouseSource || warehouse.trim(),
         warehouseRef,
         notes,
       };
@@ -356,7 +358,7 @@ export default function CheckoutPage() {
 
     const localPhone = phone.replace(/\D/g, '');
     const dial = selectedPhone.dial.replace(/\D/g, '');
-    const shippingAddress = [countryQuery.trim(), city.trim(), warehouse.trim()]
+    const shippingAddress = [citySource.trim() || city.trim(), warehouseSource.trim() || warehouse.trim()]
       .filter(Boolean)
       .join(', ')
       .slice(0, 500);
@@ -603,63 +605,37 @@ export default function CheckoutPage() {
               </h2>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <SuggestField
-                value={countryQuery}
-                placeholder={t.checkout.country}
-                options={countryOptions}
-                emptyText={t.checkout.noMatches}
-                error={errors.country}
-                onOpen={() => undefined}
-                onValueChange={(value) => {
-                  setCountryQuery(value);
-                  setCountryId('');
-                  setCity('');
-                  setCityRef('');
-                  setWarehouse('');
-                  setWarehouseRef('');
-                }}
-                onSelect={(option) => {
-                  setCountryId(option.id);
-                  setCountryQuery(option.label);
-                  setPhoneIso(option.id);
-                  setCity('');
-                  setCityRef('');
-                  setWarehouse('');
-                  setWarehouseRef('');
-                  setCityOptions([]);
-                  setWarehouseOptions([]);
-                }}
-              />
-              <SuggestField
-                value={city}
-                placeholder={t.checkout.city}
-                options={cityOptions}
-                loading={citiesLoading}
-                emptyText={t.checkout.noMatches}
-                error={errors.city}
-                disabled={!novaPoshtaAvailable}
-                onOpen={() => {
-                  void loadCities(city);
-                }}
-                onValueChange={(value) => {
-                  setCity(value);
-                  setCityRef('');
-                  setWarehouse('');
-                  setWarehouseRef('');
-                  if (cityTimer.current) window.clearTimeout(cityTimer.current);
-                  cityTimer.current = window.setTimeout(() => {
-                    void loadCities(value);
-                  }, 250);
-                }}
-                onSelect={(option) => {
-                  setCity(option.label);
-                  setCityRef(option.id);
-                  setWarehouse('');
-                  setWarehouseRef('');
-                }}
-              />
-            </div>
+            <SuggestField
+              value={city}
+              placeholder={t.checkout.city}
+              options={cityOptions}
+              loading={citiesLoading}
+              emptyText={t.checkout.noMatches}
+              error={errors.city}
+              onOpen={() => {
+                void loadCities(city);
+              }}
+              onValueChange={(value) => {
+                setCity(value);
+                setCitySource('');
+                setCityRef('');
+                setWarehouse('');
+                setWarehouseSource('');
+                setWarehouseRef('');
+                if (cityTimer.current) window.clearTimeout(cityTimer.current);
+                cityTimer.current = window.setTimeout(() => {
+                  void loadCities(value);
+                }, 250);
+              }}
+              onSelect={(option) => {
+                setCity(option.label);
+                setCitySource(option.source || option.label);
+                setCityRef(option.id);
+                setWarehouse('');
+                setWarehouseSource('');
+                setWarehouseRef('');
+              }}
+            />
 
             <SuggestField
               value={warehouse}
@@ -668,12 +644,13 @@ export default function CheckoutPage() {
               loading={warehousesLoading}
               emptyText={t.checkout.noMatches}
               error={errors.warehouse}
-              disabled={!novaPoshtaAvailable || !cityRef}
+              disabled={!cityRef}
               onOpen={() => {
                 void loadWarehouses(warehouse);
               }}
               onValueChange={(value) => {
                 setWarehouse(value);
+                setWarehouseSource('');
                 setWarehouseRef('');
                 if (warehouseTimer.current) window.clearTimeout(warehouseTimer.current);
                 warehouseTimer.current = window.setTimeout(() => {
@@ -682,12 +659,10 @@ export default function CheckoutPage() {
               }}
               onSelect={(option) => {
                 setWarehouse(option.label);
+                setWarehouseSource(option.source || option.label);
                 setWarehouseRef(option.id);
               }}
             />
-            {countryId && !novaPoshtaAvailable ? (
-              <p className="m-0 text-[12px] text-black/60">{t.checkout.npOnlyUkraine}</p>
-            ) : null}
             {loadError ? <p className="m-0 text-[12px] text-error">{loadError}</p> : null}
           </div>
 

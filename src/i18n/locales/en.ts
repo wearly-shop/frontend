@@ -747,27 +747,16 @@ const en = {
     color: 'Color',
     buyNow: 'Buy now',
     addToCart: 'Add to cart',
-    info: 'Info',
     infoTabs: {
-      materials: {
-        label: 'Materials and design details',
+      qualityCare: {
+        label: 'Quality & Care',
         content:
-          'Premium fabrics, clean construction and a relaxed silhouette designed for everyday wear.',
+          "All our products undergo strict quality control and are supplied exclusively in the brand's original packaging. We recommend following the basic care instructions provided on the product label or packaging.",
       },
-      measurements: {
-        label: 'Measurements',
+      deliveryReturns: {
+        label: 'Delivery and returns',
         content:
-          'Designed with an oversized fit. Choose your usual size for the intended shape or size down for a cleaner outline.',
-      },
-      packaging: {
-        label: 'Packaging',
-        content:
-          'Your order is packed in a protective branded package to keep the garment in perfect condition during delivery.',
-      },
-      shipping: {
-        label: 'Shipping and returns',
-        content:
-          'Fast worldwide delivery and a simple return flow. Final shipping timing depends on your region and selected method.',
+          'Free express shipping on orders over $100. Delivery takes 2–4 business days. You can return or exchange any item within 14 days of receipt, provided it remains in its original condition.',
       },
     },
     reviews: {
@@ -780,7 +769,6 @@ const en = {
     aria: {
       breadcrumb: 'Breadcrumb',
       openGallery: 'Open image gallery',
-      closeInfo: 'Close info',
       closeGallery: 'Close image gallery',
       previousImage: 'Previous image',
       nextImage: 'Next image',
