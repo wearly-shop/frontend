@@ -41,7 +41,7 @@ export default function OrderShippedDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="animate-order-modal relative flex h-[min(499px,calc(100dvh-32px))] w-[min(929px,calc(100vw-32px))] items-center justify-center bg-[#fafafa]"
+        className="animate-order-modal relative flex h-[min(499px,calc(100dvh-32px))] w-[min(929px,calc(100vw-32px))] items-center justify-center bg-white-fa"
       >
         <div className="flex h-[min(335px,100%)] w-[min(575px,calc(100%-32px))] flex-col items-center justify-center text-center">
           <NextImage
@@ -49,7 +49,7 @@ export default function OrderShippedDialog({
             alt=""
             width={110}
             height={83}
-            className="h-[83px] w-[110px] object-contain"
+            className="h-20.75 w-27.5 object-contain"
           />
           <h2
             id={titleId}
@@ -66,7 +66,7 @@ export default function OrderShippedDialog({
           <Link
             ref={homeRef}
             href="/"
-            className="mt-5 inline-flex h-[51px] w-[117px] items-center justify-center rounded-[5px] bg-[#131118] font-[family-name:var(--font-poppins)] text-[16px] font-medium text-[#fafafa] no-underline"
+            className="mt-5 inline-flex h-12.75 w-29.25 items-center justify-center rounded-[5px] bg-dark font-(family-name:--font-poppins) text-[16px] font-medium text-white-fa no-underline"
           >
             {homeLabel}
           </Link>

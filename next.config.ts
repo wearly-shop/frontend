@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'wearlyshop.onrender.com',
-
       },
       {
         protocol: 'https',
@@ -28,7 +27,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob: https://*.googleusercontent.com https://www.gstatic.com https://wearlyshop.onrender.com https://res.cloudinary.com https://*.cloudinary.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               "frame-src 'self' https://accounts.google.com https://apis.google.com",
-            "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://wearlyshop.onrender.com http://localhost:8080",
+              "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://wearlyshop.onrender.com http://localhost:8080",
             ].join('; '),
           },
         ],
