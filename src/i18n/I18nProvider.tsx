@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useRouter } from 'next/navigation'; // <-- 1. Импортируем роутер
 
 import { defaultLocale, isLocale, LOCALE_COOKIE, type Locale } from './config';
 import { getDictionary } from './dictionaries';
@@ -40,12 +41,6 @@ function readStoredLocale(): Locale {
   return defaultLocale;
 }
 
-function persistLocale(locale: Locale) {
-  localStorage.setItem(LOCALE_COOKIE, locale);
-  document.cookie = `${LOCALE_COOKIE}=${locale};path=/;max-age=31536000;SameSite=Lax`;
-  document.documentElement.lang = locale;
-}
-
 type LocaleStore = {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => Locale;
@@ -53,7 +48,8 @@ type LocaleStore = {
   setLocale: (locale: Locale) => void;
 };
 
-function createLocaleStore(serverLocale: Locale): LocaleStore {
+// 2. Передаем функцию refresh внутрь стора или вызываем ее
+function createLocaleStore(serverLocale: Locale, onLocaleChange?: () => void): LocaleStore {
   let locale = serverLocale;
   const listeners = new Set<() => void>();
 
@@ -73,8 +69,18 @@ function createLocaleStore(serverLocale: Locale): LocaleStore {
     },
     setLocale(next) {
       locale = next;
-      persistLocale(next);
+
+      // Сохраняем локаль
+      localStorage.setItem(LOCALE_COOKIE, next);
+      document.cookie = `${LOCALE_COOKIE}=${next};path=/;max-age=31536000;SameSite=Lax`;
+      document.documentElement.lang = next;
+
       listeners.forEach((listener) => listener());
+
+      // 3. Вызываем обновление серверных компонентов Next.js
+      if (onLocaleChange) {
+        onLocaleChange();
+      }
     },
   };
 }
@@ -85,8 +91,15 @@ type I18nProviderProps = {
 };
 
 export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
+  const router = useRouter(); // <-- 4. Получаем роутер Next.js
   const serverLocale = initialLocale ?? defaultLocale;
-  const [localeStore] = useState(() => createLocaleStore(serverLocale));
+
+  // 5. Передаем router.refresh в стор
+  const [localeStore] = useState(() =>
+    createLocaleStore(serverLocale, () => {
+      router.refresh();
+    }),
+  );
 
   const locale = useSyncExternalStore(
     localeStore.subscribe,

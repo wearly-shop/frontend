@@ -47,6 +47,22 @@ type MapApiProductArgs = {
   categoryIdBySlug: Map<string, number>;
 };
 
+function getLocalizedProductName(product: ApiProduct, locale: Locale): string {
+  if (locale === 'en') {
+    return product.name_en || product.name_uk || product.name || '';
+  }
+
+  return product.name_uk || product.name_en || product.name || '';
+}
+
+function getLocalizedProductDescription(product: ApiProduct, locale: Locale): string {
+  if (locale === 'en') {
+    return product.description_en || product.description_uk || product.description || '';
+  }
+
+  return product.description_uk || product.description_en || product.description || '';
+}
+
 export function mapApiProductToCatalogCard({
   product,
   category,
@@ -61,6 +77,8 @@ export function mapApiProductToCatalogCard({
   categoryIdBySlug,
 }: MapApiProductArgs): CatalogProduct {
   const productId = Number(product.id);
+  const localizedName = getLocalizedProductName(product, locale);
+  const localizedDescription = getLocalizedProductDescription(product, locale);
   const productVariants = variants.filter(
     (variant) => Number(variant.product) === productId && variant.is_active !== false,
   );
@@ -73,7 +91,7 @@ export function mapApiProductToCatalogCard({
   const brand = brandById.get(Number(product.brand));
   const mainImageUrl = pickMainImageUrl(productImages);
   const image = mainImageUrl
-    ? { src: mainImageUrl, alt: product.name }
+    ? { src: mainImageUrl, alt: localizedName }
     : PLACEHOLDER_IMAGES[locale];
 
   const uniqueSizes = [
@@ -115,8 +133,8 @@ export function mapApiProductToCatalogCard({
     category,
     subcategory: subcategory?.slug,
     type: subcategory?.name,
-    title: product.name,
-    description: product.description,
+    title: localizedName,
+    description: localizedDescription,
     price: lowestPrice ? formatCatalogPrice(lowestPrice.amount, lowestPrice.currency, locale) : '—',
     image,
     sizes: uniqueSizes.length > 0 ? uniqueSizes : undefined,
@@ -142,7 +160,7 @@ export function mapApiProductToCatalogCard({
           productId,
           variantId: purchasable.variantId,
           brand: brand?.name ?? '',
-          title: product.name,
+          title: localizedName,
           price: purchasable.price,
           currency: purchasable.currency,
           imageSrc: image.src,

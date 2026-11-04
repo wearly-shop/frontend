@@ -1,8 +1,8 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
+import NextImage from 'next/image';
 
 type OrderShippedDialogProps = {
   open: boolean;
@@ -44,7 +44,7 @@ export default function OrderShippedDialog({
         className="animate-order-modal relative flex h-[min(499px,calc(100dvh-32px))] w-[min(929px,calc(100vw-32px))] items-center justify-center bg-[#fafafa]"
       >
         <div className="flex h-[min(335px,100%)] w-[min(575px,calc(100%-32px))] flex-col items-center justify-center text-center">
-          <Image
+          <NextImage
             src="/images/bird-ok.png"
             alt=""
             width={110}

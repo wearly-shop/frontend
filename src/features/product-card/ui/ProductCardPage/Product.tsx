@@ -5,18 +5,22 @@ import ProductShowcase from '@/widgets/ProductShowcase/ProductShowcase';
 import ProductReviews from '@/widgets/ProductReviews/ProductReviews';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import { useParams, usePathname, useRouter } from 'next/navigation';
+
 import { isCatalogListingSlug } from '@/features/catalog/model/catalogCategory';
 import ClothingProductCard from '@/features/catalog/ui/CatalogProductCard/CatalogProductCard';
 import { buildProductHref } from '@/features/catalog/lib/buildProductHref';
 import { mapApiProductToCatalogCard } from '@/features/catalog/lib/mapApiProductToCatalogCard';
 import { parseMoneyAmount, resolveVariantPrice } from '@/features/catalog/lib/resolveVariantOffer';
+
 import {
   buildVariantColorOptions,
   buildVariantSizeOptions,
   findMatchingVariant,
   getImagesForVariant,
 } from '@/features/product-card/lib/resolveSelectedVariant';
+
 import { toImageUrl } from '@/store/api/mappers/products.mapper';
+
 import {
   useGetColorsQuery,
   useGetCurrenciesQuery,
@@ -24,15 +28,19 @@ import {
   useGetProductVariantsQuery,
   useGetSizesQuery,
 } from '@/store/endpoints/catalogMetaEndpoints';
+
 import {
   useGetProductDetailsBySlugOrIdQuery,
   useGetSimilarProductsQuery,
 } from '@/store/endpoints/productsEndpoints';
+
 import { useGetBrandByIdQuery } from '@/store/endpoints/brandsEndpoints';
+
 import {
   useGetCategoryByIdQuery,
   useGetSubcategoryByIdQuery,
 } from '@/store/endpoints/categoriesEndpoints';
+
 import type { ProductImageRecord } from '@/store/types';
 
 const formatMetaLabel = (value: string) =>
@@ -57,8 +65,10 @@ const buildShowcaseImages = (params: {
     .sort((a, b) => {
       const orderA = typeof a.sort_order === 'number' ? a.sort_order : 0;
       const orderB = typeof b.sort_order === 'number' ? b.sort_order : 0;
+
       if (orderA !== orderB) return orderA - orderB;
       if (a.is_main === b.is_main) return 0;
+
       return a.is_main ? -1 : 1;
     })
     .map((item) => toImageUrl(item.image))
@@ -68,6 +78,7 @@ const buildShowcaseImages = (params: {
 
   const frontImage = uniqueImageUrls[0] ?? '';
   const backImage = uniqueImageUrls[1] ?? frontImage;
+
   const galleryImages =
     uniqueImageUrls.slice(2).length > 0 ? uniqueImageUrls.slice(2) : uniqueImageUrls;
 
@@ -84,17 +95,26 @@ const buildShowcaseImages = (params: {
     },
     gallery: galleryImages.map((image, index) => ({
       src: image,
-      alt: formatMessage(imageAlt.gallery, { title, n: index + 1 }),
+      alt: formatMessage(imageAlt.gallery, {
+        title,
+        n: index + 1,
+      }),
     })),
   };
 };
 
 export default function Product() {
   const { t, locale } = useTranslation();
+
   const params = useParams();
   const pathname = usePathname();
   const router = useRouter();
+
   const slugOrId = (params.id ?? params.slug) as string;
+
+  // ==========================================
+  // PRODUCT QUERY
+  // ==========================================
 
   const {
     data: product,
@@ -108,6 +128,27 @@ export default function Product() {
     skip: !slugOrId,
     refetchOnMountOrArgChange: true,
   });
+
+  // ==========================================
+  // PRODUCT TRANSLATIONS
+  // ==========================================
+
+  const localizedProductName = product
+    ? locale === 'en'
+      ? product.name_en || product.name
+      : product.name_uk || product.name
+    : '';
+
+  const localizedProductDescription = product
+    ? locale === 'en'
+      ? product.description_en || product.description
+      : product.description_uk || product.description
+    : '';
+
+  // ==========================================
+  // RELATED PRODUCTS QUERY
+  // ==========================================
+
   const { data: similarRaw } = useGetSimilarProductsQuery(
     {
       productId: Number(product?.id),
@@ -115,22 +156,31 @@ export default function Product() {
     },
     { skip: !product },
   );
+
+  // ==========================================
+  // CATALOG META QUERIES
+  // ==========================================
+
   const {
     data: variantsRaw = [],
     isLoading: isVariantsLoading,
     isFetching: isVariantsFetching,
   } = useGetProductVariantsQuery();
+
   const {
     data: imagesRaw = [],
     isLoading: isImagesLoading,
     isFetching: isImagesFetching,
   } = useGetProductImagesQuery();
+
   const { data: currenciesRaw = [] } = useGetCurrenciesQuery();
+
   const {
     data: sizesRaw = [],
     isLoading: isSizesLoading,
     isFetching: isSizesFetching,
   } = useGetSizesQuery();
+
   const {
     data: colorsRaw = [],
     isLoading: isColorsLoading,
@@ -139,18 +189,29 @@ export default function Product() {
 
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
 
+  // ==========================================
+  // BRAND / CATEGORY QUERIES
+  // ==========================================
+
   const { data: brand } = useGetBrandByIdQuery(product?.brand ?? 0, {
     skip: !product,
   });
+
   const { data: subcategory } = useGetSubcategoryByIdQuery(product?.subcategory ?? 0, {
     skip: !product,
   });
+
   const { data: category } = useGetCategoryByIdQuery(subcategory?.category ?? 0, {
     skip: !subcategory,
   });
 
+  // ==========================================
+  // PRODUCT VARIANTS
+  // ==========================================
+
   const productVariants = useMemo(() => {
     if (!product) return [];
+
     return variantsRaw.filter(
       (variant) => Number(variant.product) === Number(product.id) && variant.is_active !== false,
     );
@@ -163,18 +224,26 @@ export default function Product() {
 
   const productImages = useMemo(() => {
     if (!product) return [];
+
     return imagesRaw.filter((image) => productVariantIds.has(Number(image.product_variant)));
   }, [imagesRaw, product, productVariantIds]);
+
+  // ==========================================
+  // SELECTED VARIANT
+  // ==========================================
 
   const selectedVariant = useMemo(() => {
     if (selectedVariantId != null) {
       const current = productVariants.find((variant) => Number(variant.id) === selectedVariantId);
+
       if (current) return current;
     }
 
     const cheapest = [...productVariants].sort((left, right) => {
       const leftPrice = parseMoneyAmount(left.price) ?? Number.POSITIVE_INFINITY;
+
       const rightPrice = parseMoneyAmount(right.price) ?? Number.POSITIVE_INFINITY;
+
       return leftPrice - rightPrice;
     })[0];
 
@@ -187,14 +256,23 @@ export default function Product() {
     [productImages, selectedVariant],
   );
 
+  // ==========================================
+  // SHOWCASE IMAGES
+  // ==========================================
+
   const showcaseImages = useMemo(() => {
     if (!product) return null;
+
     return buildShowcaseImages({
-      title: product.name,
+      title: localizedProductName,
       images: selectedVariantImages,
       imageAlt: t.product.imageAlt,
     });
-  }, [product, selectedVariantImages, t]);
+  }, [product, localizedProductName, selectedVariantImages, t.product.imageAlt]);
+
+  // ==========================================
+  // PRICE
+  // ==========================================
 
   const offerPrice = useMemo(
     () =>
@@ -205,22 +283,49 @@ export default function Product() {
     [currenciesRaw, selectedVariant],
   );
 
+  // ==========================================
+  // SIZE OPTIONS
+  // ==========================================
+
   const sizeOptions = useMemo(
-    () => buildVariantSizeOptions({ variants: productVariants, sizes: sizesRaw }),
+    () =>
+      buildVariantSizeOptions({
+        variants: productVariants,
+        sizes: sizesRaw,
+      }),
     [productVariants, sizesRaw],
   );
 
+  // ==========================================
+  // COLOR OPTIONS
+  // ==========================================
+
   const colorOptions = useMemo(() => {
     if (!product) return [];
+
     return buildVariantColorOptions({
       variants: productVariants,
       colors: colorsRaw,
       images: productImages,
     }).map((option) => ({
       ...option,
-      alt: formatMessage(t.product.imageAlt.color, { title: product.name, color: option.name }),
+      alt: formatMessage(t.product.imageAlt.color, {
+        title: localizedProductName,
+        color: option.name,
+      }),
     }));
-  }, [colorsRaw, product, productImages, productVariants, t]);
+  }, [
+    colorsRaw,
+    product,
+    localizedProductName,
+    productImages,
+    productVariants,
+    t.product.imageAlt.color,
+  ]);
+
+  // ==========================================
+  // SELECT SIZE
+  // ==========================================
 
   const handleSelectSize = useCallback(
     (sizeId: number) => {
@@ -230,10 +335,17 @@ export default function Product() {
         colorId: selectedVariant ? Number(selectedVariant.color) : undefined,
         prefer: 'size',
       });
-      if (nextVariant) setSelectedVariantId(Number(nextVariant.id));
+
+      if (nextVariant) {
+        setSelectedVariantId(Number(nextVariant.id));
+      }
     },
     [productVariants, selectedVariant],
   );
+
+  // ==========================================
+  // SELECT COLOR
+  // ==========================================
 
   const handleSelectColor = useCallback(
     (colorId: number) => {
@@ -243,16 +355,25 @@ export default function Product() {
         colorId,
         prefer: 'color',
       });
-      if (nextVariant) setSelectedVariantId(Number(nextVariant.id));
+
+      if (nextVariant) {
+        setSelectedVariantId(Number(nextVariant.id));
+      }
     },
     [productVariants, selectedVariant],
   );
+
+  // ==========================================
+  // RELATED PRODUCTS
+  // ==========================================
 
   const relatedProducts = useMemo(() => {
     if (!product || !similarRaw) return [];
 
     const routeCategory = pathname?.split('/')[2] ?? 'women';
+
     const cardCategory = isCatalogListingSlug(routeCategory) ? routeCategory : 'women';
+
     const currentGenders = new Set(
       similarRaw.variants
         .filter((variant) => Number(variant.product) === Number(product.id) && variant.is_active)
@@ -262,9 +383,11 @@ export default function Product() {
     const ranked = [...similarRaw.products].sort((left, right) => {
       const score = (itemId: number) => {
         if (currentGenders.size === 0) return 0;
+
         const genders = similarRaw.variants
           .filter((variant) => Number(variant.product) === itemId && variant.is_active)
           .map((variant) => variant.gender);
+
         return genders.some((gender) => currentGenders.has(gender)) ? 0 : 1;
       };
 
@@ -293,22 +416,45 @@ export default function Product() {
     });
   }, [currenciesRaw, locale, pathname, product, similarRaw]);
 
+  // ==========================================
+  // BREADCRUMBS
+  // ==========================================
+
   const breadcrumbs = useMemo(() => {
-    if (!product || !pathname) {
-      return [];
-    }
+    if (!product || !pathname) return [];
 
     const routeCategory = pathname.split('/')[2] ?? 'catalog';
+
     const categoryLabel = isCatalogListingSlug(routeCategory)
       ? t.catalog.categories[routeCategory].navLabel
       : formatMetaLabel(category?.name || routeCategory);
 
     return [
-      { href: '/', label: t.common.home },
-      { href: `/catalog/${routeCategory}`, label: categoryLabel },
-      { label: product.name, current: true },
+      {
+        href: '/',
+        label: t.common.home,
+      },
+      {
+        href: `/catalog/${routeCategory}`,
+        label: categoryLabel,
+      },
+      {
+        label: localizedProductName,
+        current: true,
+      },
     ];
-  }, [category?.name, pathname, product, t.catalog.categories, t.common.home]);
+  }, [
+    category?.name,
+    pathname,
+    product,
+    localizedProductName,
+    t.catalog.categories,
+    t.common.home,
+  ]);
+
+  // ==========================================
+  // ERROR HANDLING
+  // ==========================================
 
   const productErrorStatus =
     productError && typeof productError === 'object' && 'status' in productError
@@ -318,12 +464,11 @@ export default function Product() {
   const isPending = !slugOrId || isProductUninitialized || isProductLoading || isProductFetching;
 
   const shouldRedirectToNotFound =
-    !isPending && // бекенд повернув 404
-    ((isProductError && productErrorStatus === 404) ||
-      // queryFn повернув null, бо slug не знайдено (це НЕ помилка RTK Query)
-      (!isProductError && product === null));
+    !isPending &&
+    ((isProductError && productErrorStatus === 404) || (!isProductError && product === null));
 
   const redirectedSlug = useRef<string | null>(null);
+
   const [trackedSlug, setTrackedSlug] = useState(slugOrId);
   const [productRetryCount, setProductRetryCount] = useState(0);
 
@@ -332,20 +477,32 @@ export default function Product() {
     setProductRetryCount(0);
   }
 
+  // ==========================================
+  // UPDATE PRODUCT URL
+  // ==========================================
+
   useEffect(() => {
     if (!product?.slug || !pathname || !slugOrId) return;
     if (slugOrId === product.slug) return;
 
     const segments = pathname.split('/');
     const lastIndex = segments.length - 1;
+
     if (!segments[lastIndex]) return;
 
     segments[lastIndex] = product.slug;
+
     router.replace(segments.join('/'));
   }, [pathname, product, router, slugOrId]);
 
+  // ==========================================
+  // RETRY PRODUCT REQUEST
+  // ==========================================
+
   useEffect(() => {
-    if (!isProductError || !slugOrId || productRetryCount >= 2) return;
+    if (!isProductError || !slugOrId || productRetryCount >= 2) {
+      return;
+    }
 
     const timer = window.setTimeout(() => {
       setProductRetryCount((count) => count + 1);
@@ -355,21 +512,27 @@ export default function Product() {
     return () => window.clearTimeout(timer);
   }, [isProductError, productRetryCount, refetchProduct, slugOrId]);
 
+  // ==========================================
+  // REDIRECT TO 404
+  // ==========================================
+
   useEffect(() => {
     if (!shouldRedirectToNotFound || !slugOrId) return;
     if (redirectedSlug.current === slugOrId) return;
+
     redirectedSlug.current = slugOrId;
 
-    // Робимо "жорсткий" редирект, щоб гарантовано відкривалась готова сторінка `/404`,
-    // а не залишався порожній стан на URL товару.
     window.location.replace('/404');
   }, [shouldRedirectToNotFound, slugOrId]);
+
+  // ==========================================
+  // LOADING STATES
+  // ==========================================
 
   if (isPending) {
     return <div>{t.common.loading}</div>;
   }
 
-  // Поки йде редирект — нічого не рендеримо, щоб уникнути "миготіння" UI.
   if (shouldRedirectToNotFound) {
     return <div>{t.common.loading}</div>;
   }
@@ -400,18 +563,20 @@ export default function Product() {
     isColorsLoading ||
     isColorsFetching;
 
-  // Якщо продукт існує, але мета-дані (варіанти/зображення) ще підтягуються — показуємо loading,
-  // а не порожній екран.
   if (!product || isMetaPending || !showcaseImages) {
     return <div>{t.common.loading}</div>;
   }
+
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
     <div>
       <ProductShowcase
         brand={formatMetaLabel(brand?.name || 'Brand')}
-        title={product.name}
-        description={product.description ? [product.description] : []}
+        title={localizedProductName}
+        description={localizedProductDescription ? [localizedProductDescription] : []}
         price={{
           current: offerPrice?.amount ?? 0,
           currency: offerPrice?.currency ?? 'USD',
@@ -430,7 +595,7 @@ export default function Product() {
         variantId={selectedVariant ? Number(selectedVariant.id) : undefined}
         link={{
           href: buildProductHref(pathname?.split('/')[2] ?? 'catalog', product),
-          label: product.name,
+          label: localizedProductName,
         }}
       />
 

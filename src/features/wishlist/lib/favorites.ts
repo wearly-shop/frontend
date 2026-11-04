@@ -28,6 +28,21 @@ export function productIdFromVariantId(
   return variant ? String(variant.product) : null;
 }
 
+export function isAlreadyFavoriteError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== 'object') return false;
+
+  const messages = (data as { product_variant?: unknown }).product_variant;
+  if (!Array.isArray(messages)) return false;
+
+  return messages.some(
+    (message) =>
+      typeof message === 'string' && message.toLowerCase().includes('already in favorites'),
+  );
+}
+
 export function toFavoriteList(response: unknown): Favorite[] {
   if (Array.isArray(response)) {
     return response.map(normalizeFavorite).filter((item): item is Favorite => item != null);

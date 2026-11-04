@@ -63,7 +63,7 @@ export default function WishList() {
 
   return (
     <Link
-      href="/profile"
+      href="/profile?tab=favorites"
       className={getHeaderActionClass(isActive)}
       aria-current={isActive ? 'page' : undefined}
       aria-label={ariaLabel}
