@@ -17,7 +17,7 @@ export function generateMetadata(): Metadata {
 
 export default function Page() {
   return (
-    <div className={poppins.variable}>
+    <div className={`${poppins.variable} bg-white`}>
       <CheckoutPage />
     </div>
   );

@@ -1,11 +1,5 @@
-import AccountHeader from '@/features/orders/ui/AccountHeader';
-import Orders from '@/features/orders/Orders';
+import { redirect } from 'next/navigation';
 
 export default function OrdersPage() {
-  return (
-    <div className="mx-auto max-w-[1440px] pb-10">
-      <AccountHeader activeTab="orders" />
-      <Orders />
-    </div>
-  );
+  redirect('/profile?tab=orders');
 }

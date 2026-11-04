@@ -51,7 +51,9 @@ export default function LandingProductCard({
     'absolute right-2 bottom-2 z-1 flex size-9 cursor-pointer items-center justify-center rounded-full border-none bg-black text-white no-underline transition-transform duration-200 hover:scale-105 disabled:cursor-not-allowed disabled:bg-neutral-400 disabled:hover:scale-100 md:right-2.5 md:bottom-2.5 md:size-11';
 
   return (
-    <article className={`group flex w-full flex-col ${relaxed ? 'gap-6 md:gap-8' : 'gap-2.5 md:gap-3'}`}>
+    <article
+      className={`group flex w-full flex-col ${relaxed ? 'gap-6 md:gap-8' : 'gap-2.5 md:gap-3'}`}
+    >
       <div className="relative aspect-square w-full overflow-hidden bg-white shadow-[0_10px_28px_rgb(19_17_24/12%)]">
         <Link href={href} className="absolute inset-0 p-2.5 md:p-3.5">
           <span className="relative block size-full">
@@ -116,7 +118,7 @@ export default function LandingProductCard({
         </div>
         <Link
           href={href}
-          className="inline-flex h-8 w-fit items-center justify-center rounded-[8px] border border-black bg-transparent px-3 font-(family-name:--font-unbounded) text-xs font-normal text-dark no-underline transition-colors hover:bg-black hover:text-white md:h-9 md:text-sm"
+          className="inline-flex min-h-8 w-fit max-w-full items-center justify-center whitespace-nowrap rounded-[8px] border border-black bg-transparent px-3 py-2 font-(family-name:--font-unbounded) text-[11px] font-normal text-dark no-underline transition-colors hover:bg-black hover:text-white sm:text-xs md:min-h-9 md:px-4 md:text-sm"
         >
           {ctaLabel ?? t.landing.showMore}
         </Link>

@@ -85,6 +85,15 @@ const baseQuery = fetchBaseQuery({
       headers.set('authorization', `Bearer ${token}`);
     }
 
+    const currentLang =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('locale') ||
+          document.cookie.match(/(^| )locale=([^;]+)/)?.[2] ||
+          'uk'
+        : 'uk';
+
+    headers.set('accept-language', currentLang);
+
     return headers;
   },
 });
@@ -209,6 +218,6 @@ export const baseQueryWithReauth: BaseQueryFn<
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Profile', 'Product', 'Favorite', 'Discount'],
+  tagTypes: ['User', 'Profile', 'Product', 'Favorite', 'Discount', 'Order'],
   endpoints: () => ({}),
 });
