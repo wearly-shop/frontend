@@ -270,9 +270,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
 
     const body: ProductWriteInput = {
       ...form,
-      name: form.name.trim(),
-      slug: form.slug.trim(),
-      description: form.description.trim(),
+      name: (form.name ?? '').trim(),
+      slug: (form.slug ?? '').trim(),
+      description: (form.description ?? '').trim(),
     };
 
     try {
