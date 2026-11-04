@@ -6,7 +6,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import OrderShippedDialog from '@/features/checkout/ui/OrderShippedDialog';
+import SuggestField, { type SuggestOption } from '@/features/checkout/ui/SuggestField';
 import { flagImageSrc, phoneCountries } from '@/features/checkout/lib/phoneCountries';
+import {
+  localizeArea,
+  localizeNovaPoshta,
+  localizeWarehouseKind,
+} from '@/features/checkout/lib/novaPoshtaText';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import type { RootState } from '@/store/store';
 import { clearCart, removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
@@ -16,7 +22,14 @@ type PaymentId = 'google' | 'visa' | 'mastercard';
 
 type FieldErrors = Partial<
   Record<
-    'firstName' | 'lastName' | 'phone' | 'email' | 'country' | 'city' | 'street' | 'postcode' | 'payment' | 'terms',
+    | 'firstName'
+    | 'lastName'
+    | 'phone'
+    | 'email'
+    | 'city'
+    | 'warehouse'
+    | 'payment'
+    | 'terms',
     string
   >
 >;
@@ -27,10 +40,10 @@ type SavedAddress = {
   phoneIso: string;
   phone: string;
   email: string;
-  country: string;
   city: string;
-  street: string;
-  postcode: string;
+  cityRef: string;
+  warehouse: string;
+  warehouseRef: string;
   notes: string;
 };
 
@@ -117,10 +130,16 @@ export default function CheckoutPage() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [country, setCountry] = useState('');
   const [city, setCity] = useState('');
-  const [street, setStreet] = useState('');
-  const [postcode, setPostcode] = useState('');
+  const [citySource, setCitySource] = useState('');
+  const [cityRef, setCityRef] = useState('');
+  const [cityOptions, setCityOptions] = useState<SuggestOption[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(false);
+  const [warehouse, setWarehouse] = useState('');
+  const [warehouseSource, setWarehouseSource] = useState('');
+  const [warehouseRef, setWarehouseRef] = useState('');
+  const [warehouseOptions, setWarehouseOptions] = useState<SuggestOption[]>([]);
+  const [warehousesLoading, setWarehousesLoading] = useState(false);
   const [notes, setNotes] = useState('');
   const [saveAddress, setSaveAddress] = useState(false);
   const [payment, setPayment] = useState<PaymentId | ''>('');
@@ -131,6 +150,7 @@ export default function CheckoutPage() {
   const [submitNote, setSubmitNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const cartItems = items.filter(
     (item) => typeof item.price === 'number' && typeof item.title === 'string',
@@ -152,16 +172,35 @@ export default function CheckoutPage() {
       setPhoneIso(saved.phoneIso || 'UA');
       setPhone(saved.phone || '');
       setEmail(saved.email || '');
-      setCountry(saved.country || '');
-      setCity(saved.city || '');
-      setStreet(saved.street || '');
-      setPostcode(saved.postcode || '');
+      setCitySource(saved.city || '');
+      setCityRef(saved.cityRef || '');
+      setWarehouseSource(saved.warehouse || '');
+      setWarehouseRef(saved.warehouseRef || '');
       setNotes(saved.notes || '');
       setSaveAddress(true);
     } catch {
       window.localStorage.removeItem(SAVED_ADDRESS_KEY);
     }
   }, []);
+
+  useEffect(() => {
+    if (citySource) setCity(localizeNovaPoshta(citySource, locale));
+    if (warehouseSource) setWarehouse(localizeNovaPoshta(warehouseSource, locale));
+    setCityOptions((current) =>
+      current.map((option) => ({
+        ...option,
+        label: localizeNovaPoshta(option.source || option.label, locale),
+        hint: option.hintSource ? localizeArea(option.hintSource, locale) : option.hint,
+      })),
+    );
+    setWarehouseOptions((current) =>
+      current.map((option) => ({
+        ...option,
+        label: localizeNovaPoshta(option.source || option.label, locale),
+        hint: option.hintSource ? localizeWarehouseKind(option.hintSource, locale) : option.hint,
+      })),
+    );
+  }, [locale, citySource, warehouseSource]);
 
   useEffect(() => {
     if (!phoneOpen) return undefined;
@@ -171,6 +210,85 @@ export default function CheckoutPage() {
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
   }, [phoneOpen]);
+
+  const cityTimer = useRef<number | null>(null);
+  const warehouseTimer = useRef<number | null>(null);
+
+  const loadCities = async (query: string) => {
+    setCitiesLoading(true);
+    setLoadError('');
+    try {
+      const response = await fetch(`/api/nova-poshta?kind=cities&q=${encodeURIComponent(query)}`);
+      const payload = (await response.json()) as {
+        items?: { id: string; label: string; area?: string }[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || 'failed');
+      const queryLower = query.trim().toLowerCase();
+      setCityOptions(
+        (payload.items ?? [])
+          .map((item) => ({
+            id: item.id,
+            source: item.label,
+            label: localizeNovaPoshta(item.label, locale),
+            hintSource: item.area,
+            hint: item.area ? localizeArea(item.area, locale) : undefined,
+          }))
+          .filter(
+            (item) =>
+              !queryLower ||
+              item.label.toLowerCase().includes(queryLower) ||
+              (item.source || '').toLowerCase().includes(queryLower),
+          ),
+      );
+    } catch {
+      setCityOptions([]);
+      setLoadError(t.checkout.loadError);
+    } finally {
+      setCitiesLoading(false);
+    }
+  };
+
+  const loadWarehouses = async (query: string) => {
+    if (!cityRef) {
+      setWarehouseOptions([]);
+      return;
+    }
+    setWarehousesLoading(true);
+    setLoadError('');
+    try {
+      const response = await fetch(
+        `/api/nova-poshta?kind=warehouses&cityRef=${encodeURIComponent(cityRef)}&q=${encodeURIComponent(query)}`,
+      );
+      const payload = (await response.json()) as {
+        items?: { id: string; label: string; kind?: string }[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || 'failed');
+      const queryLower = query.trim().toLowerCase();
+      setWarehouseOptions(
+        (payload.items ?? [])
+          .map((item) => ({
+            id: item.id,
+            source: item.label,
+            label: localizeNovaPoshta(item.label, locale),
+            hintSource: item.kind,
+            hint: item.kind ? localizeWarehouseKind(item.kind, locale) : undefined,
+          }))
+          .filter(
+            (item) =>
+              !queryLower ||
+              item.label.toLowerCase().includes(queryLower) ||
+              (item.source || '').toLowerCase().includes(queryLower),
+          ),
+      );
+    } catch {
+      setWarehouseOptions([]);
+      setLoadError(t.checkout.loadError);
+    } finally {
+      setWarehousesLoading(false);
+    }
+  };
 
   const changeQuantity = (item: CartItem, nextQuantity: number) => {
     dispatch(
@@ -191,10 +309,8 @@ export default function CheckoutPage() {
     if (!lastName.trim()) nextErrors.lastName = t.checkout.required;
     if (!/^\d{7,12}$/.test(phone.replace(/\s/g, ''))) nextErrors.phone = t.checkout.invalidPhone;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = t.checkout.invalidEmail;
-    if (!country.trim()) nextErrors.country = t.checkout.required;
-    if (!city.trim()) nextErrors.city = t.checkout.required;
-    if (!street.trim()) nextErrors.street = t.checkout.required;
-    if (!postcode.trim()) nextErrors.postcode = t.checkout.required;
+    if (!cityRef) nextErrors.city = t.checkout.selectCity;
+    if (!warehouseRef) nextErrors.warehouse = t.checkout.selectWarehouse;
     if (!payment) nextErrors.payment = t.checkout.selectPayment;
     if (!agreed) nextErrors.terms = t.checkout.agreeRequired;
     if (cartItems.length === 0) nextErrors.payment = t.checkout.emptyText;
@@ -215,10 +331,10 @@ export default function CheckoutPage() {
         phoneIso,
         phone: phone.trim(),
         email: email.trim(),
-        country: country.trim(),
-        city: city.trim(),
-        street: street.trim(),
-        postcode: postcode.trim(),
+        city: citySource || city.trim(),
+        cityRef,
+        warehouse: warehouseSource || warehouse.trim(),
+        warehouseRef,
         notes: notes.trim(),
       };
       window.localStorage.setItem(SAVED_ADDRESS_KEY, JSON.stringify(saved));
@@ -234,7 +350,7 @@ export default function CheckoutPage() {
 
     const localPhone = phone.replace(/\D/g, '');
     const dial = selectedPhone.dial.replace(/\D/g, '');
-    const shippingAddress = [street.trim(), city.trim(), postcode.trim(), country.trim()]
+    const shippingAddress = [citySource.trim() || city.trim(), warehouseSource.trim() || warehouse.trim()]
       .filter(Boolean)
       .join(', ')
       .slice(0, 500);
@@ -416,47 +532,65 @@ export default function CheckoutPage() {
               </label>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field error={errors.country}>
-                <input
-                  value={country}
-                  placeholder={t.checkout.country}
-                  autoComplete="country-name"
-                  className={inputClass}
-                  onChange={(event) => setCountry(event.target.value)}
-                />
-              </Field>
-              <Field error={errors.city}>
-                <input
-                  value={city}
-                  placeholder={t.checkout.city}
-                  autoComplete="address-level2"
-                  className={inputClass}
-                  onChange={(event) => setCity(event.target.value)}
-                />
-              </Field>
-            </div>
+            <SuggestField
+              value={city}
+              placeholder={t.checkout.city}
+              options={cityOptions}
+              loading={citiesLoading}
+              emptyText={t.checkout.noMatches}
+              error={errors.city}
+              onOpen={() => {
+                void loadCities(city);
+              }}
+              onValueChange={(value) => {
+                setCity(value);
+                setCitySource('');
+                setCityRef('');
+                setWarehouse('');
+                setWarehouseSource('');
+                setWarehouseRef('');
+                if (cityTimer.current) window.clearTimeout(cityTimer.current);
+                cityTimer.current = window.setTimeout(() => {
+                  void loadCities(value);
+                }, 250);
+              }}
+              onSelect={(option) => {
+                setCity(option.label);
+                setCitySource(option.source || option.label);
+                setCityRef(option.id);
+                setWarehouse('');
+                setWarehouseSource('');
+                setWarehouseRef('');
+              }}
+            />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field error={errors.street}>
-                <input
-                  value={street}
-                  placeholder={t.checkout.street}
-                  autoComplete="street-address"
-                  className={inputClass}
-                  onChange={(event) => setStreet(event.target.value)}
-                />
-              </Field>
-              <Field error={errors.postcode}>
-                <input
-                  value={postcode}
-                  placeholder={t.checkout.postcode}
-                  autoComplete="postal-code"
-                  className={inputClass}
-                  onChange={(event) => setPostcode(event.target.value)}
-                />
-              </Field>
-            </div>
+            <SuggestField
+              value={warehouse}
+              placeholder={t.checkout.warehouse}
+              options={warehouseOptions}
+              loading={warehousesLoading}
+              emptyText={t.checkout.noMatches}
+              error={errors.warehouse}
+              disabled={!cityRef}
+              onOpen={() => {
+                void loadWarehouses(warehouse);
+              }}
+              onValueChange={(value) => {
+                setWarehouse(value);
+                setWarehouseSource('');
+                setWarehouseRef('');
+                if (warehouseTimer.current) window.clearTimeout(warehouseTimer.current);
+                warehouseTimer.current = window.setTimeout(() => {
+                  void loadWarehouses(value);
+                }, 250);
+              }}
+              onSelect={(option) => {
+                setWarehouse(option.label);
+                setWarehouseSource(option.source || option.label);
+                setWarehouseRef(option.id);
+              }}
+            />
+            {loadError ? <p className="m-0 text-[12px] text-error">{loadError}</p> : null}
 
             <textarea
               value={notes}
