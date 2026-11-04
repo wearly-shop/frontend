@@ -22,14 +22,7 @@ type PaymentId = 'google' | 'visa' | 'mastercard';
 
 type FieldErrors = Partial<
   Record<
-    | 'firstName'
-    | 'lastName'
-    | 'phone'
-    | 'email'
-    | 'city'
-    | 'warehouse'
-    | 'payment'
-    | 'terms',
+    'firstName' | 'lastName' | 'phone' | 'email' | 'city' | 'warehouse' | 'payment' | 'terms',
     string
   >
 >;
@@ -55,7 +48,8 @@ const readOrderDetail = (payload: unknown) => {
   if (typeof record.detail === 'string' && record.detail.trim()) return record.detail.trim();
   for (const value of Object.values(record)) {
     if (typeof value === 'string' && value.trim()) return value.trim();
-    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) return value[0].trim();
+    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim())
+      return value[0].trim();
   }
   return '';
 };
@@ -91,7 +85,10 @@ const readOrderError = (
 
   const missingPrice = detail.match(/^(.+) has no price in ([A-Z]{3})\.$/);
   if (missingPrice) {
-    return formatMessage(messages.noServerPrice, { sku: missingPrice[1], currency: missingPrice[2] });
+    return formatMessage(messages.noServerPrice, {
+      sku: missingPrice[1],
+      currency: missingPrice[2],
+    });
   }
 
   if (
@@ -308,7 +305,8 @@ export default function CheckoutPage() {
     if (!firstName.trim()) nextErrors.firstName = t.checkout.required;
     if (!lastName.trim()) nextErrors.lastName = t.checkout.required;
     if (!/^\d{7,12}$/.test(phone.replace(/\s/g, ''))) nextErrors.phone = t.checkout.invalidPhone;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = t.checkout.invalidEmail;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      nextErrors.email = t.checkout.invalidEmail;
     if (!cityRef) nextErrors.city = t.checkout.selectCity;
     if (!warehouseRef) nextErrors.warehouse = t.checkout.selectWarehouse;
     if (!payment) nextErrors.payment = t.checkout.selectPayment;
@@ -350,7 +348,10 @@ export default function CheckoutPage() {
 
     const localPhone = phone.replace(/\D/g, '');
     const dial = selectedPhone.dial.replace(/\D/g, '');
-    const shippingAddress = [citySource.trim() || city.trim(), warehouseSource.trim() || warehouse.trim()]
+    const shippingAddress = [
+      citySource.trim() || city.trim(),
+      warehouseSource.trim() || warehouse.trim(),
+    ]
       .filter(Boolean)
       .join(', ')
       .slice(0, 500);
@@ -428,9 +429,15 @@ export default function CheckoutPage() {
 
   return (
     <section className="layout-container bg-white py-8 text-dark md:py-12">
-      <h1 className="m-0 text-[32px] leading-tight font-medium md:text-4xl">{t.checkout.metaTitle}</h1>
+      <h1 className="m-0 text-[32px] leading-tight font-medium md:text-4xl">
+        {t.checkout.metaTitle}
+      </h1>
 
-      <form className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(280px,460px)]" onSubmit={onSubmit} noValidate>
+      <form
+        className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(280px,460px)]"
+        onSubmit={onSubmit}
+        noValidate
+      >
         <div className="flex min-w-0 flex-col gap-8">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-2">
@@ -462,7 +469,9 @@ export default function CheckoutPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div ref={phoneRootRef} className="relative flex flex-col gap-1.5">
                 <span className="text-sm">{t.checkout.phone}</span>
-                <div className={`flex h-12 items-center gap-2 rounded-lg border bg-white px-3 ${errors.phone ? 'border-error' : 'border-neutral-300'}`}>
+                <div
+                  className={`flex h-12 items-center gap-2 rounded-lg border bg-white px-3 ${errors.phone ? 'border-error' : 'border-neutral-300'}`}
+                >
                   <button
                     type="button"
                     aria-label={t.checkout.phoneCode}
@@ -471,12 +480,12 @@ export default function CheckoutPage() {
                     className="inline-flex shrink-0 items-center border-0 bg-transparent p-0"
                     onClick={() => setPhoneOpen((open) => !open)}
                   >
-                    <img
+                    <Image
                       src={flagImageSrc(selectedPhone.iso)}
                       alt=""
                       width={28}
                       height={20}
-                      className="h-5 w-7 rounded-[2px] object-cover"
+                      className="h-5 w-7 rounded-xs object-cover"
                     />
                   </button>
                   <span className="text-sm text-dark/55">{selectedPhone.dial}</span>
@@ -507,8 +516,16 @@ export default function CheckoutPage() {
                             setPhoneOpen(false);
                           }}
                         >
-                          <img src={flagImageSrc(item.iso)} alt="" width={28} height={20} className="h-5 w-7 rounded-[2px] object-cover" />
-                          <span className="text-sm">{locale === 'uk' ? item.nameUk : item.nameEn}</span>
+                          <Image
+                            src={flagImageSrc(item.iso)}
+                            alt=""
+                            width={28}
+                            height={20}
+                            className="h-5 w-7 rounded-xs object-cover"
+                          />
+                          <span className="text-sm">
+                            {locale === 'uk' ? item.nameUk : item.nameEn}
+                          </span>
                           <span className="ml-auto text-sm text-dark/55">{item.dial}</span>
                         </button>
                       </li>
@@ -613,9 +630,19 @@ export default function CheckoutPage() {
 
           <div className="flex flex-col gap-4">
             <h2 className="m-0 text-xl font-medium">{t.checkout.deliveryMethod}</h2>
-            <Image src="/images/catalog/new-posta-icon.png" alt={t.checkout.novaPoshta} width={92} height={60} className="h-14 w-auto object-contain object-left" />
+            <Image
+              src="/images/catalog/new-posta-icon.png"
+              alt={t.checkout.novaPoshta}
+              width={92}
+              height={60}
+              className="h-14 w-auto object-contain object-left"
+            />
             <p className="m-0 text-sm">{t.checkout.paymentMethod}</p>
-            <div className="flex flex-wrap gap-4" role="radiogroup" aria-label={t.checkout.paymentMethod}>
+            <div
+              className="flex flex-wrap gap-4"
+              role="radiogroup"
+              aria-label={t.checkout.paymentMethod}
+            >
               {payments.map((method) => (
                 <button
                   key={method.id}
@@ -628,7 +655,13 @@ export default function CheckoutPage() {
                   }`}
                   onClick={() => setPayment(method.id)}
                 >
-                  <Image src={method.src} alt="" width={72} height={36} className="h-8 w-auto object-contain" />
+                  <Image
+                    src={method.src}
+                    alt=""
+                    width={72}
+                    height={36}
+                    className="h-8 w-auto object-contain"
+                  />
                 </button>
               ))}
             </div>
@@ -665,18 +698,30 @@ export default function CheckoutPage() {
               <div className="py-10 text-center">
                 <p className="m-0 text-lg">{t.checkout.emptyTitle}</p>
                 <p className="m-0 mt-2 text-sm text-dark/60">{t.checkout.emptyText}</p>
-                <Link href="/catalog" className="mt-6 inline-flex h-11 items-center justify-center rounded-lg bg-black px-6 text-sm text-white no-underline">
+                <Link
+                  href="/catalog"
+                  className="mt-6 inline-flex h-11 items-center justify-center rounded-lg bg-black px-6 text-sm text-white no-underline"
+                >
                   {t.checkout.toCatalog}
                 </Link>
               </div>
             ) : (
               <ul className="m-0 list-none p-0">
                 {cartItems.map((item) => (
-                  <li key={`${item.productId}-${item.variantId}`} className="border-b border-black/15 py-4">
+                  <li
+                    key={`${item.productId}-${item.variantId}`}
+                    className="border-b border-black/15 py-4"
+                  >
                     <div className="flex gap-3">
                       <div className="relative h-28 w-24 shrink-0 bg-neutral-100">
                         {item.imageSrc ? (
-                          <Image src={item.imageSrc} alt={item.imageAlt || item.title} fill sizes="96px" className="object-contain" />
+                          <Image
+                            src={item.imageSrc}
+                            alt={item.imageAlt || item.title}
+                            fill
+                            sizes="96px"
+                            className="object-contain"
+                          />
                         ) : null}
                       </div>
                       <div className="flex min-w-0 flex-1 flex-col">
@@ -685,7 +730,9 @@ export default function CheckoutPage() {
                             <p className="m-0 text-sm font-semibold">{item.brand}</p>
                             <p className="m-0 mt-1 text-sm">{item.title}</p>
                           </div>
-                          <p className="m-0 shrink-0 text-sm">{formatPrice(item.price * item.quantity, item.currency)}</p>
+                          <p className="m-0 shrink-0 text-sm">
+                            {formatPrice(item.price * item.quantity, item.currency)}
+                          </p>
                         </div>
                         <p className="m-0 mt-2 text-xs text-dark/60">
                           {t.checkout.sku}: {item.sku || '—'}
@@ -703,7 +750,12 @@ export default function CheckoutPage() {
                               className="inline-flex size-6 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
                               onClick={() => changeQuantity(item, item.quantity - 1)}
                             >
-                              <Image src="/images/catalog/minus-icon.svg" alt="" width={16} height={16} />
+                              <Image
+                                src="/images/catalog/minus-icon.svg"
+                                alt=""
+                                width={16}
+                                height={16}
+                              />
                             </button>
                             <span className="text-sm">{item.quantity}</span>
                             <button
@@ -712,7 +764,12 @@ export default function CheckoutPage() {
                               className="inline-flex size-6 items-center justify-center border-0 bg-transparent p-0"
                               onClick={() => changeQuantity(item, item.quantity + 1)}
                             >
-                              <Image src="/images/catalog/plus-icon.svg" alt="" width={16} height={16} />
+                              <Image
+                                src="/images/catalog/plus-icon.svg"
+                                alt=""
+                                width={16}
+                                height={16}
+                              />
                             </button>
                           </div>
                           <button
@@ -720,10 +777,20 @@ export default function CheckoutPage() {
                             aria-label={t.checkout.remove}
                             className="inline-flex size-8 items-center justify-center border-0 bg-transparent p-0"
                             onClick={() =>
-                              dispatch(removeFromCart({ productId: item.productId, variantId: item.variantId }))
+                              dispatch(
+                                removeFromCart({
+                                  productId: item.productId,
+                                  variantId: item.variantId,
+                                }),
+                              )
                             }
                           >
-                            <Image src="/images/catalog/basket-delete-icon.svg" alt="" width={20} height={20} />
+                            <Image
+                              src="/images/catalog/basket-delete-icon.svg"
+                              alt=""
+                              width={20}
+                              height={20}
+                            />
                           </button>
                         </div>
                       </div>
