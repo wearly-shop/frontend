@@ -139,7 +139,7 @@ function EmptyOrders() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 px-6 text-center">
+    <div className="flex min-h-90 flex-col items-center justify-center gap-4 px-6 text-center">
       <HiOutlineShoppingBag className="size-16 text-neutral-300" aria-hidden />
       <p className="m-0 max-w-sm text-sm text-dark/70">{t.orders.empty}</p>
     </div>
