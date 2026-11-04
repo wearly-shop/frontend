@@ -190,6 +190,27 @@ export interface WishlistItem {
   variantId?: number;
 }
 
+export interface ApiOrderItem {
+  id: number;
+  product_variant: number | null;
+  product_name: string;
+  sku: string;
+  size: string;
+  color: string;
+  unit_price: string;
+  quantity: number;
+  line_total: string;
+}
+
+export interface ApiOrder {
+  id: number;
+  status: string;
+  currency_code: string;
+  total_amount: string;
+  items: ApiOrderItem[];
+  created_at: string;
+}
+
 export interface Favorite {
   id: number;
   variantId: number;
@@ -207,9 +228,18 @@ export type FavoriteUpdateInput = {
 /** Raw product from GET /api/products/ */
 export interface ApiProduct {
   id: number;
+
+  // Старые поля API — сохраняем совместимость
   name: string;
-  slug: string;
   description: string;
+
+  // Локализованные поля
+  name_uk?: string | null;
+  name_en?: string | null;
+  description_uk?: string | null;
+  description_en?: string | null;
+
+  slug: string;
   brand: number;
   subcategory: number;
   is_active: boolean;
@@ -217,9 +247,15 @@ export interface ApiProduct {
 }
 
 export interface ProductWriteInput {
-  name: string;
+  name?: string;
+  description?: string;
+
+  name_uk?: string | null;
+  name_en?: string | null;
+  description_uk?: string | null;
+  description_en?: string | null;
+
   slug: string;
-  description: string;
   brand: number;
   subcategory: number;
   is_active: boolean;

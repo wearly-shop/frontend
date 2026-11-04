@@ -1,11 +1,15 @@
 import { api } from '../api';
-import { normalizeFavorite, toFavoriteList } from '@/features/wishlist/lib/favorites';
+import {
+  isAlreadyFavoriteError,
+  normalizeFavorite,
+  toFavoriteList,
+} from '@/features/wishlist/lib/favorites';
 import type { Favorite, FavoriteCreateInput, FavoriteUpdateInput } from '../types';
 
 export const favoritesEndpoints = api.injectEndpoints({
   endpoints: (builder) => ({
     getFavorites: builder.query<Favorite[], void>({
-      query: () => '/api/favorites/favorites-user-list/',
+      query: () => '/api/favorites/',
       transformResponse: (response: unknown) => toFavoriteList(response),
       providesTags: (result) =>
         result
@@ -56,8 +60,8 @@ export const favoritesEndpoints = api.injectEndpoints({
               draft.push(data);
             }),
           );
-        } catch {
-          patch.undo();
+        } catch (error) {
+          if (!isAlreadyFavoriteError(error)) patch.undo();
         }
       },
     }),
