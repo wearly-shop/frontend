@@ -68,7 +68,7 @@ export default function AccountFavorites() {
 
   if (cards.length === 0) {
     return (
-      <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 px-6 text-center">
+      <div className="flex min-h-90 flex-col items-center justify-center gap-4 px-6 text-center">
         <EmptyHeart />
         <p className="m-0 max-w-sm text-sm text-dark/70">{t.account.favoritesEmpty}</p>
       </div>
