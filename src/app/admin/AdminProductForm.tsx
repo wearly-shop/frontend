@@ -105,7 +105,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
   const remotePhotos = useMemo(() => {
     if (!productId) return [];
     const variantIds = new Set(
-      (variants.data ?? []).filter((variant) => variant.product === productId).map((variant) => variant.id),
+      (variants.data ?? [])
+        .filter((variant) => variant.product === productId)
+        .map((variant) => variant.id),
     );
     return (images.data ?? [])
       .filter((image) => variantIds.has(image.product_variant))
@@ -130,7 +132,10 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
       .map((variant) => ({
         key: `variant-${variant.id}`,
         remoteId: variant.id,
-        price: variant.price || currencies.data?.find((item) => item.product_variant === variant.id)?.amount || '',
+        price:
+          variant.price ||
+          currencies.data?.find((item) => item.product_variant === variant.id)?.amount ||
+          '',
         size: variant.size ? String(variant.size) : '',
         color: variant.color ? String(variant.color) : '',
         sku: variant.sku,
@@ -145,10 +150,16 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
     setOffersReady(true);
   }, [currencies.isLoading, loadedOffers, offersReady, productId, variants.isLoading]);
 
-  async function savePhotos(savedProductId: number, allowMissingVariant = false, variantId?: number) {
+  async function savePhotos(
+    savedProductId: number,
+    allowMissingVariant = false,
+    variantId?: number,
+  ) {
     const resolvedVariantId =
       variantId ?? (variants.data ?? []).find((variant) => variant.product === savedProductId)?.id;
-    const kept = new Set(photos.map((photo) => photo.remoteId).filter((id): id is number => typeof id === 'number'));
+    const kept = new Set(
+      photos.map((photo) => photo.remoteId).filter((id): id is number => typeof id === 'number'),
+    );
 
     for (const photo of remotePhotos) {
       if (photo.remoteId && !kept.has(photo.remoteId)) {
@@ -163,7 +174,12 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
     for (const [order, photo] of photos.entries()) {
       const isMain = order === 0;
       if (photo.remoteId && photo.file) {
-        await patchImage({ id: photo.remoteId, image: photo.file, is_main: isMain, sort_order: order }).unwrap();
+        await patchImage({
+          id: photo.remoteId,
+          image: photo.file,
+          is_main: isMain,
+          sort_order: order,
+        }).unwrap();
       } else if (photo.remoteId && !sameOrder) {
         await patchImage({ id: photo.remoteId, is_main: isMain, sort_order: order }).unwrap();
       } else if (photo.file) {
@@ -195,7 +211,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
 
   async function saveOffers(savedProductId: number) {
     let firstVariantId: number | undefined;
-    const kept = new Set(offers.map((row) => row.remoteId).filter((id): id is number => typeof id === 'number'));
+    const kept = new Set(
+      offers.map((row) => row.remoteId).filter((id): id is number => typeof id === 'number'),
+    );
 
     for (const row of loadedOffers) {
       if (row.remoteId && !kept.has(row.remoteId)) {
@@ -235,7 +253,12 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
     setMessage('');
     setError('');
 
-    if (!form.name.trim() || !form.slug.trim() || !form.brand || !form.subcategory) {
+    if (
+      !(form.name ?? '').trim() ||
+      !(form.slug ?? '').trim() ||
+      !form.brand ||
+      !form.subcategory
+    ) {
       setError(t.admin.saveError);
       return;
     }
@@ -286,7 +309,12 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
         <div className="mt-5 grid grid-cols-2 gap-4">
           <label className="block">
             <span className={labelClass}>{t.admin.name}</span>
-            <input className={fieldClass} value={form.name} onChange={(event) => setName(event.target.value)} required />
+            <input
+              className={fieldClass}
+              value={form.name}
+              onChange={(event) => setName(event.target.value)}
+              required
+            />
           </label>
           <label className="block">
             <span className={labelClass}>{t.admin.slug}</span>
@@ -305,7 +333,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
             <textarea
               className={`${fieldClass} h-28 resize-y py-3`}
               value={form.description}
-              onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, description: event.target.value }))
+              }
             />
           </label>
           <label className="block">
@@ -313,7 +343,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
             <select
               className={fieldClass}
               value={form.brand || ''}
-              onChange={(event) => setForm((current) => ({ ...current, brand: Number(event.target.value) }))}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, brand: Number(event.target.value) }))
+              }
               required
             >
               <option value="">{t.admin.choose}</option>
@@ -329,7 +361,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
             <select
               className={fieldClass}
               value={form.subcategory || ''}
-              onChange={(event) => setForm((current) => ({ ...current, subcategory: Number(event.target.value) }))}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, subcategory: Number(event.target.value) }))
+              }
               required
             >
               <option value="">{t.admin.choose}</option>
@@ -347,16 +381,24 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
         <h2 className="m-0 text-[17px] font-bold">{t.admin.variantsTitle}</h2>
         <div className="mt-5 flex flex-col gap-3">
           {offers.map((row, index) => {
-            const swatch = (colors.data ?? []).find((color) => String(color.id) === row.color)?.hex_code || '#eef1f6';
+            const swatch =
+              (colors.data ?? []).find((color) => String(color.id) === row.color)?.hex_code ||
+              '#eef1f6';
             return (
               <article key={row.key} className="rounded-2xl bg-[#f6f7fb] p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-semibold tracking-wide text-[#9aa1ad]">{index + 1}</span>
+                  <span className="text-xs font-semibold tracking-wide text-[#9aa1ad]">
+                    {index + 1}
+                  </span>
                   <button
                     type="button"
                     aria-label={t.admin.removePhoto}
                     onClick={() =>
-                      setOffers((current) => (current.length === 1 ? [emptyOffer()] : current.filter((item) => item.key !== row.key)))
+                      setOffers((current) =>
+                        current.length === 1
+                          ? [emptyOffer()]
+                          : current.filter((item) => item.key !== row.key),
+                      )
                     }
                     className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-[#6b7280] shadow-sm"
                   >
@@ -391,7 +433,10 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
                   <label className="block">
                     <span className={labelClass}>{t.admin.color}</span>
                     <span className="flex items-center gap-2">
-                      <span className="size-9 shrink-0 rounded-full border border-black/10" style={{ background: swatch }} />
+                      <span
+                        className="size-9 shrink-0 rounded-full border border-black/10"
+                        style={{ background: swatch }}
+                      />
                       <select
                         className={`${fieldClass} bg-white`}
                         value={row.color}
@@ -431,7 +476,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
               type="checkbox"
               className="sr-only"
               checked={form.is_active}
-              onChange={(event) => setForm((current) => ({ ...current, is_active: event.target.checked }))}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, is_active: event.target.checked }))
+              }
             />
             {t.admin.active}
           </label>
@@ -444,7 +491,9 @@ function ProductFields({ initial, productId }: { initial: ProductWriteInput; pro
               type="checkbox"
               className="sr-only"
               checked={form.is_hidden}
-              onChange={(event) => setForm((current) => ({ ...current, is_hidden: event.target.checked }))}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, is_hidden: event.target.checked }))
+              }
             />
             {t.admin.hidden}
           </label>
@@ -493,10 +542,15 @@ export default function AdminProductForm({ productId }: { productId?: number }) 
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4">
       <div>
-        <Link href="/admin/products" className="text-sm text-[#8b93a1] no-underline hover:text-[#1d2433]">
+        <Link
+          href="/admin/products"
+          className="text-sm text-[#8b93a1] no-underline hover:text-[#1d2433]"
+        >
           ← {t.admin.backToProducts}
         </Link>
-        <h1 className="m-0 mt-2 text-[28px] leading-tight font-bold">{isEdit ? t.admin.editProduct : t.admin.addProduct}</h1>
+        <h1 className="m-0 mt-2 text-[28px] leading-tight font-bold">
+          {isEdit ? t.admin.editProduct : t.admin.addProduct}
+        </h1>
       </div>
       <ProductFields key={product.data?.id ?? 'new'} initial={initial} productId={productId} />
     </div>
