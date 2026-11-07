@@ -21,16 +21,17 @@ export function parseMoneyAmount(value: unknown): number | undefined {
 function offerForVariant(
   variant: ProductVariant,
   currencies: CurrencyAmount[] | undefined,
+  preferredCurrency = 'USD',
 ): { amount: number; currency: string } | undefined {
   const rows = (currencies ?? []).filter(
     (item) =>
       Number(item.product_variant) === Number(variant.id) && parseMoneyAmount(item.amount) != null,
   );
+  const preferredCode = normalizeCurrencyCode(preferredCurrency);
   const fromCurrency =
-    rows.find((item) => (item.currency_code || 'USD') === 'USD') ??
-    rows.sort(
-      (a, b) => (parseMoneyAmount(a.amount) ?? 0) - (parseMoneyAmount(b.amount) ?? 0),
-    )[0];
+    rows.find((item) => normalizeCurrencyCode(item.currency_code) === preferredCode) ??
+    rows.find((item) => normalizeCurrencyCode(item.currency_code) === 'USD') ??
+    rows.sort((a, b) => (parseMoneyAmount(a.amount) ?? 0) - (parseMoneyAmount(b.amount) ?? 0))[0];
   if (fromCurrency) {
     return {
       amount: parseMoneyAmount(fromCurrency.amount) as number,
@@ -47,16 +48,19 @@ export function resolvePurchasableVariant(args: {
   variants: ProductVariant[];
   currencies?: CurrencyAmount[];
   preferredVariantId?: number;
+  preferredCurrency?: string;
   colorsById: Map<number, { name: string }>;
   sizesById: Map<number, { name: string }>;
-}): {
-  variantId: number;
-  price: number;
-  currency: string;
-  sku: string;
-  color: string;
-  size: string;
-} | undefined {
+}):
+  | {
+      variantId: number;
+      price: number;
+      currency: string;
+      sku: string;
+      color: string;
+      size: string;
+    }
+  | undefined {
   const inStock = args.variants.filter((variant) => variant.stock > 0);
   if (inStock.length === 0) return undefined;
 
@@ -66,14 +70,19 @@ export function resolvePurchasableVariant(args: {
       : inStock.find((variant) => Number(variant.id) === Number(args.preferredVariantId));
 
   const priced = inStock
-    .map((variant) => ({ variant, offer: offerForVariant(variant, args.currencies) }))
+    .map((variant) => ({
+      variant,
+      offer: offerForVariant(variant, args.currencies, args.preferredCurrency),
+    }))
     .filter(
       (item): item is { variant: ProductVariant; offer: { amount: number; currency: string } } =>
         item.offer != null,
     )
     .sort((a, b) => a.offer.amount - b.offer.amount);
 
-  const preferredOffer = preferred ? offerForVariant(preferred, args.currencies) : undefined;
+  const preferredOffer = preferred
+    ? offerForVariant(preferred, args.currencies, args.preferredCurrency)
+    : undefined;
   const chosen =
     preferred && preferredOffer ? { variant: preferred, offer: preferredOffer } : priced[0];
 
@@ -92,17 +101,27 @@ export function resolvePurchasableVariant(args: {
 export function resolveVariantPrice(args: {
   variants: ProductVariant[];
   currencies?: CurrencyAmount[];
+  preferredCurrency?: string;
 }): { amount: number; currency: string } | undefined {
   const variantIds = new Set(args.variants.map((variant) => Number(variant.id)));
 
-  const fromCurrencies = (args.currencies ?? [])
+  const validCurrencies = (args.currencies ?? [])
     .filter((item) => variantIds.has(Number(item.product_variant)))
     .map((item) => ({
       amount: parseMoneyAmount(item.amount),
       currency: normalizeCurrencyCode(item.currency_code || 'USD'),
     }))
-    .filter((item): item is { amount: number; currency: string } => item.amount != null)
-    .sort((a, b) => a.amount - b.amount);
+    .filter((item): item is { amount: number; currency: string } => item.amount != null);
+
+  const preferredCurrency = normalizeCurrencyCode(args.preferredCurrency ?? 'USD');
+  const matchingCurrency = validCurrencies.filter((item) => item.currency === preferredCurrency);
+  const currenciesToCompare =
+    matchingCurrency.length > 0
+      ? matchingCurrency
+      : validCurrencies.filter((item) => item.currency === 'USD');
+  const fromCurrencies = [
+    ...(currenciesToCompare.length > 0 ? currenciesToCompare : validCurrencies),
+  ].sort((a, b) => a.amount - b.amount);
 
   if (fromCurrencies[0]) return fromCurrencies[0];
 
@@ -118,12 +137,32 @@ export function resolveVariantPrice(args: {
   return undefined;
 }
 
-export function formatCatalogPrice(amount: number, currency: string, locale: Locale): string {
-  const formatted = new Intl.NumberFormat(locale === 'uk' ? 'uk-UA' : 'en-US', {
+export function formatLocalizedPrice(
+  amount: number,
+  currency: string,
+  locale: Locale,
+  options: Intl.NumberFormatOptions = {},
+): string {
+  const normalizedCurrency = normalizeCurrencyCode(currency);
+  const numberOptions: Intl.NumberFormatOptions = {
     maximumFractionDigits: 0,
-  }).format(amount);
-  const symbol = currency === 'USD' ? '$' : currency;
-  return `${formatted} ${symbol}`;
+    ...options,
+  };
+  if (normalizedCurrency === 'UAH' && locale === 'uk') {
+    numberOptions.minimumFractionDigits = 0;
+    numberOptions.maximumFractionDigits = 0;
+  }
+  const formatted = new Intl.NumberFormat(
+    locale === 'uk' ? 'uk-UA' : 'en-US',
+    numberOptions,
+  ).format(amount);
+  if (normalizedCurrency === 'USD') return `$${formatted}`;
+  const label = normalizedCurrency === 'UAH' && locale === 'uk' ? 'грн' : normalizedCurrency;
+  return `${formatted} ${label}`;
+}
+
+export function formatCatalogPrice(amount: number, currency: string, locale: Locale): string {
+  return formatLocalizedPrice(amount, currency, locale);
 }
 
 export function pickMainImageUrl(images: ProductImageRecord[]): string | undefined {

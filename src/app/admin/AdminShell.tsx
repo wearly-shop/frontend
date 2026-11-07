@@ -2,16 +2,25 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { FormEvent, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { HiOutlineClipboardDocumentList, HiOutlineCube } from 'react-icons/hi2';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSessionEmail } from '@/features/auth/hooks/useSessionEmail';
 import { useTranslation } from '@/i18n/useTranslation';
-import { useGetProductsQuery } from '@/store/endpoints/productsEndpoints';
+import { useGetCurrentProfileQuery } from '@/store/endpoints/profilesEndpoints';
 import { headerBarTextClass } from '@/widgets/Header/headerActionClasses';
 import LanguageSwitcher from '@/widgets/LanguageSwitcher/LanguageSwitcher';
+import BrandLogo from '@/widgets/Logo/BrandLogo';
 
 import { clearAdminPreview, isAdminPreview } from './adminPreview';
+import {
+  ADMIN_PROFILE_NAME_EVENT,
+  ADMIN_PROFILE_PHOTO_EVENT,
+  profileDisplayName,
+  profileImageSrc,
+  readStoredProfilePhoto,
+} from './adminProfileIdentity';
 import { isAdminUser } from './isAdminUser';
 
 type AdminShellProps = {
@@ -29,24 +38,19 @@ export default function AdminShell({ children }: AdminShellProps) {
   const pathname = usePathname();
   const { isAuthenticated, token, user, logoutUser } = useAuth();
   const { hasSession, email } = useSessionEmail();
-  const products = useGetProductsQuery();
   const hasToken =
-    typeof window !== 'undefined' ? Boolean(token) || Boolean(localStorage.getItem('accessToken')) : Boolean(token);
+    typeof window !== 'undefined'
+      ? Boolean(token) || Boolean(localStorage.getItem('accessToken'))
+      : Boolean(token);
   const signedIn = isAuthenticated || hasSession || hasToken;
   const identityReady = Boolean(email) || Boolean(user);
   const isAdmin = isAdminUser(user, email);
-  const [allowed, setAllowed] = useState(false);
-  const [productsOpen, setProductsOpen] = useState(true);
-  const [ordersOpen, setOrdersOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     if (isAdminPreview() || isAdmin) {
-      setAllowed(true);
       return;
     }
-
-    setAllowed(false);
 
     if (!signedIn) {
       router.replace('/');
@@ -58,18 +62,11 @@ export default function AdminShell({ children }: AdminShellProps) {
     }
   }, [identityReady, isAdmin, router, signedIn]);
 
-  if (!allowed) return null;
+  if (!isAdminPreview() && !isAdmin) return null;
 
-  const productCount = products.data?.length ?? 0;
   const dashboardActive = pathname === '/admin';
   const productsActive = sectionActive(pathname, '/admin/products');
   const ordersActive = sectionActive(pathname, '/admin/orders');
-  const groups = [
-    { href: '/admin/products', label: t.admin.clothing },
-    { href: '/admin/products', label: t.admin.accessories },
-    { href: '/admin/products', label: t.admin.perfume },
-    { href: '/admin/products', label: t.admin.shoes },
-  ];
 
   function exitAdmin() {
     clearAdminPreview();
@@ -77,151 +74,89 @@ export default function AdminShell({ children }: AdminShellProps) {
     window.location.replace('/');
   }
 
-  function onSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const query = search.trim();
-    router.push(query ? `/admin/products?q=${encodeURIComponent(query)}` : '/admin/products');
-  }
-
   return (
-    <div className="flex h-dvh min-w-[1280px] bg-[#f3f4f6] text-[#1d2433]">
-      <aside className="flex w-[248px] shrink-0 flex-col border-r border-[#eceef3] bg-white pb-20">
-        <Link href="/admin" className="mb-4 flex h-[76px] items-center gap-2.5 px-6 text-[#1d2433] no-underline">
-          <span className="inline-flex size-9 items-center justify-center rounded-xl bg-[#f3f6fb] text-[#1d2433]">
-            <BagIcon />
-          </span>
-          <span className="font-(family-name:--font-unbounded) text-[15px] leading-none font-bold tracking-tight whitespace-nowrap">
-            WEARLY SHOP
-          </span>
+    <div className="min-h-dvh bg-white text-dark lg:flex lg:h-dvh lg:overflow-hidden">
+      <aside className="hidden w-[260px] shrink-0 flex-col border-r border-neutral-200 bg-white pb-6 lg:flex">
+        <Link
+          href="/admin"
+          className="mb-5 flex h-14 items-center border-b border-neutral-200 px-6 text-black no-underline"
+        >
+          <BrandLogo />
         </Link>
 
-        <div className="px-6 pb-2 text-[11px] font-semibold tracking-[0.14em] text-[#b0b6c3] uppercase">
-          {t.admin.general}
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3" aria-label={t.admin.open}>
+        <nav className="flex-1 overflow-y-auto px-3 pt-4" aria-label={t.admin.open}>
           <Link
             href="/admin"
             aria-current={dashboardActive ? 'page' : undefined}
             className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm no-underline ${
-              dashboardActive ? 'bg-[#e8f1ff] font-semibold text-[#3b82f6]' : 'text-[#6b7280] hover:bg-[#f7f8fa]'
+              dashboardActive
+                ? 'bg-black font-semibold text-white'
+                : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
             }`}
           >
             <HomeIcon />
             {t.admin.dashboard}
           </Link>
 
-          <div className={`rounded-xl ${productsActive ? 'bg-[#f7f9fc]' : ''}`}>
-            <div className="flex items-center">
-              <Link
-                href="/admin/products"
-                className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm no-underline ${
-                  productsActive ? 'font-semibold text-[#1d2433]' : 'text-[#6b7280]'
-                }`}
-              >
-                <BoxIcon />
-                <span className="truncate">
-                  {t.admin.products} ({productCount})
-                </span>
-              </Link>
-              <button
-                type="button"
-                className="mr-2 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent text-[#9aa1ad]"
-                aria-expanded={productsOpen}
-                onClick={() => setProductsOpen((open) => !open)}
-              >
-                <Chevron open={productsOpen} />
-              </button>
-            </div>
-            {productsOpen ? (
-              <div className="mt-1 mb-2 ml-7 border-l border-[#e6e8ee] pl-4">
-                {groups.map((group) => (
-                  <Link
-                    key={group.label}
-                    href={group.href}
-                    className="block py-1.5 text-sm text-[#8b93a1] no-underline hover:text-[#1d2433]"
-                  >
-                    {group.label}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="mt-1 flex items-center">
-            <Link
-              href="/admin/orders"
-              aria-current={ordersActive ? 'page' : undefined}
-              className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-sm no-underline ${
-                ordersActive ? 'bg-[#e8f1ff] font-semibold text-[#3b82f6]' : 'text-[#6b7280] hover:bg-[#f7f8fa]'
-              }`}
-            >
-              <OrdersIcon />
-              {t.admin.orders}
-            </Link>
-            <button
-              type="button"
-              className="mr-2 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent text-[#9aa1ad]"
-              aria-expanded={ordersOpen}
-              onClick={() => setOrdersOpen((open) => !open)}
-            >
-              <Chevron open={ordersOpen} />
-            </button>
-          </div>
-          {ordersOpen ? (
-            <Link
-              href="/admin/orders"
-              className="mb-2 ml-11 block py-1.5 text-sm text-[#8b93a1] no-underline hover:text-[#1d2433]"
-            >
-              {t.admin.showAll}
-            </Link>
-          ) : null}
-        </nav>
-
-        <div className="px-4">
           <Link
-            href="/admin/profile"
-            className={`mb-3 flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-[#1d2433] no-underline ${
-              pathname === '/admin/profile' ? 'border-[#3b82f6] bg-[#e8f1ff]' : 'border-[#eceef3]'
+            href="/admin/products"
+            aria-current={productsActive ? 'page' : undefined}
+            className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm no-underline ${
+              productsActive
+                ? 'bg-black font-semibold text-white'
+                : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
             }`}
           >
-            <span className="inline-flex size-10 items-center justify-center overflow-hidden rounded-full bg-[#eef1f6] text-[#6b7280]">
-              <PersonIcon />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold">Admin</span>
-              <span className="block truncate text-xs text-[#9aa1ad]">{email?.split('@')[0] || t.admin.role}</span>
-            </span>
+            <HiOutlineCube className="size-5 shrink-0" aria-hidden />
+            {t.admin.products}
           </Link>
+
+          <Link
+            href="/admin/orders"
+            aria-current={ordersActive ? 'page' : undefined}
+            className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm no-underline ${
+              ordersActive
+                ? 'bg-black font-semibold text-white'
+                : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
+            }`}
+          >
+            <HiOutlineClipboardDocumentList className="size-5 shrink-0" aria-hidden />
+            {t.admin.orders}
+          </Link>
+
           <button
             type="button"
             onClick={exitAdmin}
-            className="w-full cursor-pointer rounded-xl border-0 bg-[#ff3b3b] px-5 py-2.5 text-sm font-bold text-white"
+            className="mt-5 flex w-full cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
           >
+            <ExitIcon />
             {t.admin.logout}
           </button>
+        </nav>
+
+        <div className="mt-auto border-t border-neutral-200 px-4 pt-4">
+          <AdminAccountLink pathname={pathname} email={email} signedIn={signedIn} />
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="z-10 flex h-[76px] shrink-0 items-center justify-between gap-6 bg-white px-6 shadow-[0_8px_18px_-6px_rgb(29_36_51/18%)]">
-          <form onSubmit={onSearch} className="relative w-full max-w-[420px]">
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t.admin.find}
-              aria-label={t.admin.find}
-              className="h-10 w-full rounded-xl border border-[#e4e7ee] bg-white pr-10 pl-4 text-sm outline-none placeholder:text-[#b0b6c3] focus:border-[#3b82f6]"
-            />
-            <button
-              type="submit"
-              className="absolute top-1/2 right-3 inline-flex -translate-y-1/2 cursor-pointer border-0 bg-transparent p-0 text-[#9aa1ad]"
-              aria-label={t.admin.find}
+      <div className="min-w-0 flex-1 lg:flex lg:flex-col">
+        <header className="sticky top-0 z-20 border-b border-neutral-200 bg-white">
+          <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+            <Link href="/admin" className="shrink-0 text-black no-underline lg:hidden">
+              <BrandLogo />
+            </Link>
+            <div
+              className={`ml-auto flex items-center gap-3 text-black sm:gap-6 ${headerBarTextClass}`}
             >
-              <SearchIcon />
-            </button>
-          </form>
-          <div className={`flex items-center gap-8 text-[#1d2433] ${headerBarTextClass}`}>
+              <button
+                type="button"
+                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-neutral-300 bg-white text-black sm:hidden"
+                aria-label={mobileNavOpen ? t.nav.closeMenu : t.nav.openMenu}
+                aria-expanded={mobileNavOpen}
+                onClick={() => setMobileNavOpen((open) => !open)}
+              >
+                <MenuIcon open={mobileNavOpen} />
+              </button>
               <Link
                 href="/"
                 aria-label={t.admin.toStore}
@@ -229,74 +164,216 @@ export default function AdminShell({ children }: AdminShellProps) {
               >
                 <PersonIcon className="size-6" />
               </Link>
-              <div aria-hidden className="h-10 w-px shrink-0 bg-gray/40" />
+              <div aria-hidden className="hidden h-8 w-px shrink-0 bg-neutral-300 sm:block" />
               <LanguageSwitcher variant="dropdown" />
             </div>
           </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-8">{children}</div>
+          {mobileNavOpen ? (
+            <nav
+              className="grid gap-1 border-t border-neutral-200 px-4 py-3 sm:hidden"
+              aria-label={t.admin.open}
+            >
+              <MobileNavLink
+                href="/admin"
+                active={dashboardActive}
+                onNavigate={() => setMobileNavOpen(false)}
+              >
+                {t.admin.dashboard}
+              </MobileNavLink>
+              <MobileNavLink
+                href="/admin/products"
+                active={productsActive}
+                onNavigate={() => setMobileNavOpen(false)}
+              >
+                <HiOutlineCube className="size-5 shrink-0" aria-hidden />
+                {t.admin.products}
+              </MobileNavLink>
+              <MobileNavLink
+                href="/admin/orders"
+                active={ordersActive}
+                onNavigate={() => setMobileNavOpen(false)}
+              >
+                <HiOutlineClipboardDocumentList className="size-5 shrink-0" aria-hidden />
+                {t.admin.orders}
+              </MobileNavLink>
+              <div className="mt-2">
+                <AdminAccountLink pathname={pathname} email={email} signedIn={signedIn} />
+              </div>
+              <button
+                type="button"
+                onClick={exitAdmin}
+                className="mt-2 flex h-11 cursor-pointer items-center gap-3 rounded-full border-0 bg-transparent px-4 text-sm font-semibold text-red-600"
+              >
+                <ExitIcon />
+                {t.admin.logout}
+              </button>
+            </nav>
+          ) : null}
+        </header>
+        <div className="px-4 py-5 sm:px-6 sm:py-7 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-8 lg:py-8">
+          {children}
+        </div>
       </div>
     </div>
   );
 }
 
-function Chevron({ open }: { open: boolean }) {
+function AdminAccountLink({
+  pathname,
+  email,
+  signedIn,
+}: {
+  pathname: string;
+  email: string;
+  signedIn: boolean;
+}) {
+  const { t } = useTranslation();
+  const profile = useGetCurrentProfileQuery(undefined, { skip: !signedIn });
+  const profileId = profile.data?.id ?? null;
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftPhoto, setDraftPhoto] = useState<string | null>(null);
+  const [storedPhoto, setStoredPhoto] = useState('');
+
+  useEffect(() => {
+    setStoredPhoto(readStoredProfilePhoto(profileId));
+  }, [profileId]);
+
+  useEffect(() => {
+    function onName(event: Event) {
+      setDraftName((event as CustomEvent<string | null>).detail);
+    }
+    function onPhoto(event: Event) {
+      setDraftPhoto((event as CustomEvent<string | null>).detail);
+      setStoredPhoto(readStoredProfilePhoto(profileId));
+    }
+    window.addEventListener(ADMIN_PROFILE_NAME_EVENT, onName);
+    window.addEventListener(ADMIN_PROFILE_PHOTO_EVENT, onPhoto);
+    return () => {
+      window.removeEventListener(ADMIN_PROFILE_NAME_EVENT, onName);
+      window.removeEventListener(ADMIN_PROFILE_PHOTO_EVENT, onPhoto);
+    };
+  }, [profileId]);
+
+  const savedName = profileDisplayName(profile.data);
+  const name = (draftName ?? savedName).trim() || 'Admin';
+  const photo = draftPhoto || profileImageSrc(profile.data) || storedPhoto;
+  const subtitle = profile.data?.user?.email || email || t.admin.role;
+
   return (
-    <svg viewBox="0 0 20 20" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="m5 8 5 5 5-5" />
+    <Link
+      href="/admin/profile"
+      className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-black no-underline transition-colors ${
+        pathname === '/admin/profile'
+          ? 'border-black bg-neutral-50'
+          : 'border-neutral-200 hover:bg-neutral-50'
+      }`}
+    >
+      <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-100 text-neutral-700">
+        {photo ? <img src={photo} alt="" className="size-full object-cover" /> : <PersonIcon />}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold">{name}</span>
+        <span className="block truncate text-xs text-neutral-500">{subtitle}</span>
+      </span>
+    </Link>
+  );
+}
+
+function MobileNavLink({
+  href,
+  active,
+  onNavigate,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  onNavigate: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-sm no-underline ${
+        active ? 'bg-black font-semibold text-white' : 'text-neutral-700 hover:bg-neutral-100'
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function ExitIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10 17l5-5-5-5M15 12H3" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"
+      />
     </svg>
   );
 }
 
-function BagIcon() {
+function MenuIcon({ open }: { open: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 8h12l-1 12H7L6 8Z" />
-      <path strokeLinecap="round" d="M9 8V7a3 3 0 0 1 6 0v1" />
+    <svg
+      viewBox="0 0 24 24"
+      className="size-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      {open ? (
+        <path strokeLinecap="round" strokeLinejoin="round" d="m6 6 12 12M18 6 6 18" />
+      ) : (
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+      )}
     </svg>
   );
 }
 
 function HomeIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z" />
-    </svg>
-  );
-}
-
-function BoxIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="m4 8 8-4 8 4-8 4-8-4Z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 8v8l8 4 8-4V8" />
-      <path strokeLinecap="round" d="m12 12 0 8" />
-    </svg>
-  );
-}
-
-function OrdersIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h11M8 12h11M8 17h11" />
-      <path strokeLinecap="round" d="M4.5 7h.01M4.5 12h.01M4.5 17h.01" />
+    <svg
+      viewBox="0 0 24 24"
+      className="size-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z"
+      />
     </svg>
   );
 }
 
 function PersonIcon({ className = 'size-5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
       <circle cx="12" cy="8" r="3" />
       <path strokeLinecap="round" d="M5 19a7 7 0 0 1 14 0" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <circle cx="11" cy="11" r="6" />
-      <path strokeLinecap="round" d="m16 16 4 4" />
     </svg>
   );
 }

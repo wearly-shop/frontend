@@ -1,7 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import {
+  localizeArea,
+  localizeNovaPoshta,
+  localizeWarehouseKind,
+} from '@/features/checkout/lib/novaPoshtaText';
+import { phoneCountries, splitPhoneNumber } from '@/features/checkout/lib/phoneCountries';
+import {
+  readSavedCheckoutAddress,
+  saveCheckoutAddress,
+} from '@/features/checkout/lib/savedCheckoutAddress';
+import SuggestField, { type SuggestOption } from '@/features/checkout/ui/SuggestField';
 import {
   readAccountProfile,
   type AccountProfile,
@@ -9,27 +20,32 @@ import {
 import { useTranslation } from '@/i18n/useTranslation';
 import { useGetCurrentUserQuery } from '@/store/endpoints/authEndpoints';
 import { usePatchProfileMutation } from '@/store/endpoints/profilesEndpoints';
-
-const ADDRESS_KEY = 'wearly.profile.address';
+import PhoneNumberField from '@/shared/PhoneNumberField';
 
 type AddressForm = {
-  street: string;
   city: string;
-  postcode: string;
-  country: string;
+  citySource: string;
+  cityRef: string;
+  warehouse: string;
+  warehouseSource: string;
+  warehouseRef: string;
 };
 
 const emptyAddress: AddressForm = {
-  street: '',
   city: '',
-  postcode: '',
-  country: '',
+  citySource: '',
+  cityRef: '',
+  warehouse: '',
+  warehouseSource: '',
+  warehouseRef: '',
 };
 
 const labelClass = 'mb-1.5 block text-sm text-dark/80';
 
 const inputClass =
   'h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-dark outline-none focus:border-black';
+const phoneInputClass =
+  'flex h-11 min-w-0 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3';
 
 const cardClass = 'rounded-xl border border-neutral-200 p-5 md:p-6';
 
@@ -37,24 +53,18 @@ const saveClass =
   'mx-auto mt-6 flex h-11 cursor-pointer items-center justify-center rounded-lg border-none bg-black px-8 text-sm text-white disabled:cursor-not-allowed disabled:opacity-60';
 
 function readAddress(): AddressForm {
-  if (typeof window === 'undefined') return emptyAddress;
-
-  try {
-    const raw = localStorage.getItem(ADDRESS_KEY);
-
-    if (!raw) return emptyAddress;
-
-    const parsed = JSON.parse(raw) as Partial<AddressForm>;
-
-    return {
-      street: typeof parsed.street === 'string' ? parsed.street : '',
-      city: typeof parsed.city === 'string' ? parsed.city : '',
-      postcode: typeof parsed.postcode === 'string' ? parsed.postcode : '',
-      country: typeof parsed.country === 'string' ? parsed.country : '',
-    };
-  } catch {
-    return emptyAddress;
-  }
+  const saved = readSavedCheckoutAddress();
+  if (!saved) return emptyAddress;
+  const citySource = saved.city ?? '';
+  const warehouseSource = saved.warehouse ?? '';
+  return {
+    city: citySource,
+    citySource,
+    cityRef: saved.cityRef ?? '',
+    warehouse: warehouseSource,
+    warehouseSource,
+    warehouseRef: saved.warehouseRef ?? '',
+  };
 }
 
 function AccountDetailsForm({
@@ -68,19 +78,56 @@ function AccountDetailsForm({
   canSave: boolean;
   onNameChange?: (name: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const [patchProfile, { isLoading }] = usePatchProfileMutation();
+  const initialPhone = splitPhoneNumber(profile.phone ?? '');
 
   const [form, setForm] = useState({
     first_name: profile.first_name ?? '',
     last_name: profile.last_name ?? '',
-    phone: profile.phone ?? '',
+    phone: initialPhone.nationalNumber,
+    phoneIso: initialPhone.countryIso,
   });
 
   const [address, setAddress] = useState<AddressForm>(() => readAddress());
+  const [cityOptions, setCityOptions] = useState<SuggestOption[]>([]);
+  const [warehouseOptions, setWarehouseOptions] = useState<SuggestOption[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(false);
+  const [warehousesLoading, setWarehousesLoading] = useState(false);
+  const [addressError, setAddressError] = useState('');
   const [addressSaved, setAddressSaved] = useState(false);
   const [personalError, setPersonalError] = useState('');
+  const cityTimer = useRef<number | null>(null);
+  const warehouseTimer = useRef<number | null>(null);
+
+  const selectedPhone =
+    phoneCountries.find((country) => country.iso === form.phoneIso) ?? phoneCountries[0];
+
+  useEffect(() => {
+    setCityOptions((current) =>
+      current.map((option) => ({
+        ...option,
+        label: localizeNovaPoshta(option.source || option.label, locale),
+        hint: option.hintSource ? localizeArea(option.hintSource, locale) : option.hint,
+      })),
+    );
+    setWarehouseOptions((current) =>
+      current.map((option) => ({
+        ...option,
+        label: localizeNovaPoshta(option.source || option.label, locale),
+        hint: option.hintSource ? localizeWarehouseKind(option.hintSource, locale) : option.hint,
+      })),
+    );
+  }, [locale]);
+
+  useEffect(
+    () => () => {
+      if (cityTimer.current) window.clearTimeout(cityTimer.current);
+      if (warehouseTimer.current) window.clearTimeout(warehouseTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     onNameChange?.([form.first_name, form.last_name].filter(Boolean).join(' ').trim());
@@ -93,13 +140,91 @@ function AccountDetailsForm({
     }));
   }
 
-  function updateAddressField(name: keyof AddressForm, value: string) {
-    setAddressSaved(false);
+  async function loadCities(query: string) {
+    setCitiesLoading(true);
+    setAddressError('');
+    try {
+      const response = await fetch(`/api/nova-poshta?kind=cities&q=${encodeURIComponent(query)}`);
+      const payload = (await response.json()) as {
+        items?: { id: string; label: string; area?: string }[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || 'Could not load cities');
+      setCityOptions(
+        (payload.items ?? []).map((item) => ({
+          id: item.id,
+          source: item.label,
+          label: localizeNovaPoshta(item.label, locale),
+          hintSource: item.area,
+          hint: item.area ? localizeArea(item.area, locale) : undefined,
+        })),
+      );
+    } catch {
+      setCityOptions([]);
+      setAddressError(t.checkout.loadError);
+    } finally {
+      setCitiesLoading(false);
+    }
+  }
 
+  async function loadWarehouses(query: string) {
+    if (!address.cityRef) {
+      setWarehouseOptions([]);
+      return;
+    }
+    setWarehousesLoading(true);
+    setAddressError('');
+    try {
+      const response = await fetch(
+        `/api/nova-poshta?kind=warehouses&cityRef=${encodeURIComponent(address.cityRef)}&q=${encodeURIComponent(query)}`,
+      );
+      const payload = (await response.json()) as {
+        items?: { id: string; label: string; kind?: string }[];
+        error?: string;
+      };
+      if (!response.ok) throw new Error(payload.error || 'Could not load warehouses');
+      setWarehouseOptions(
+        (payload.items ?? []).map((item) => ({
+          id: item.id,
+          source: item.label,
+          label: localizeNovaPoshta(item.label, locale),
+          hintSource: item.kind,
+          hint: item.kind ? localizeWarehouseKind(item.kind, locale) : undefined,
+        })),
+      );
+    } catch {
+      setWarehouseOptions([]);
+      setAddressError(t.checkout.loadError);
+    } finally {
+      setWarehousesLoading(false);
+    }
+  }
+
+  function updateCity(value: string) {
+    setAddressSaved(false);
     setAddress((current) => ({
       ...current,
-      [name]: value,
+      city: value,
+      citySource: '',
+      cityRef: '',
+      warehouse: '',
+      warehouseSource: '',
+      warehouseRef: '',
     }));
+    if (cityTimer.current) window.clearTimeout(cityTimer.current);
+    cityTimer.current = window.setTimeout(() => void loadCities(value), 250);
+  }
+
+  function updateWarehouse(value: string) {
+    setAddressSaved(false);
+    setAddress((current) => ({
+      ...current,
+      warehouse: value,
+      warehouseSource: '',
+      warehouseRef: '',
+    }));
+    if (warehouseTimer.current) window.clearTimeout(warehouseTimer.current);
+    warehouseTimer.current = window.setTimeout(() => void loadWarehouses(value), 250);
   }
 
   async function savePersonal(event: React.FormEvent<HTMLFormElement>) {
@@ -107,14 +232,14 @@ function AccountDetailsForm({
     setPersonalError('');
 
     try {
-      const phone = form.phone.replace(/[^\d+]/g, '');
-
       await patchProfile({
         profile_id: profile.id,
         body: {
           first_name: form.first_name.trim(),
           last_name: form.last_name.trim(),
-          ...(phone ? { phone } : {}),
+          ...(form.phone.trim()
+            ? { phone: `${selectedPhone.dial}${form.phone.replace(/\D/g, '')}` }
+            : {}),
         },
       }).unwrap();
     } catch {
@@ -124,12 +249,18 @@ function AccountDetailsForm({
 
   function saveAddress(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
+    setAddressError('');
     try {
-      localStorage.setItem(ADDRESS_KEY, JSON.stringify(address));
+      saveCheckoutAddress({
+        city: address.citySource,
+        cityRef: address.cityRef,
+        warehouse: address.warehouseSource,
+        warehouseRef: address.warehouseRef,
+      });
       setAddressSaved(true);
     } catch {
       setAddressSaved(false);
+      setAddressError(t.common.error);
     }
   }
 
@@ -166,17 +297,17 @@ function AccountDetailsForm({
             <input className={inputClass} type="email" value={email} readOnly />
           </label>
 
-          <label>
-            <span className={labelClass}>{t.profile.phoneNumber}</span>
-            <input
-              className={inputClass}
-              name="phone"
-              type="tel"
-              value={form.phone}
-              autoComplete="tel"
-              onChange={(event) => updateField('phone', event.target.value)}
-            />
-          </label>
+          <PhoneNumberField
+            label={t.profile.phoneNumber}
+            value={form.phone}
+            countryIso={form.phoneIso}
+            onChange={(value) => updateField('phone', value)}
+            onCountryChange={(phoneIso) => setForm((current) => ({ ...current, phoneIso }))}
+            placeholder={t.checkout.phonePlaceholder}
+            locale={locale}
+            labelClass={labelClass}
+            inputClass={phoneInputClass}
+          />
         </div>
 
         {personalError ? <p className="mt-3 mb-0 text-sm text-[#C0392B]">{personalError}</p> : null}
@@ -189,51 +320,62 @@ function AccountDetailsForm({
       <form className={cardClass} onSubmit={saveAddress}>
         <h2 className="m-0 mb-5 text-lg font-medium text-dark">{t.address.address}</h2>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <label>
-            <span className={labelClass}>{t.address.streetAddress}</span>
-            <input
-              className={inputClass}
-              value={address.street}
-              autoComplete="street-address"
-              onChange={(event) => updateAddressField('street', event.target.value)}
-            />
-          </label>
+        <div className="flex flex-col gap-4">
+          <SuggestField
+            label={t.checkout.city}
+            value={
+              address.citySource ? localizeNovaPoshta(address.citySource, locale) : address.city
+            }
+            placeholder={t.checkout.city}
+            options={cityOptions}
+            loading={citiesLoading}
+            emptyText={t.checkout.noMatches}
+            onOpen={() => void loadCities(address.city)}
+            onValueChange={updateCity}
+            onSelect={(option) => {
+              setAddressSaved(false);
+              setAddress((current) => ({
+                ...current,
+                city: option.label,
+                citySource: option.source || option.label,
+                cityRef: option.id,
+                warehouse: '',
+                warehouseSource: '',
+                warehouseRef: '',
+              }));
+            }}
+          />
 
-          <label>
-            <span className={labelClass}>{t.address.city}</span>
-            <input
-              className={inputClass}
-              value={address.city}
-              autoComplete="address-level2"
-              onChange={(event) => updateAddressField('city', event.target.value)}
-            />
-          </label>
-
-          <label>
-            <span className={labelClass}>{t.address.postcode}</span>
-            <input
-              className={inputClass}
-              value={address.postcode}
-              autoComplete="postal-code"
-              onChange={(event) => updateAddressField('postcode', event.target.value)}
-            />
-          </label>
-
-          <label>
-            <span className={labelClass}>{t.address.country}</span>
-            <input
-              className={inputClass}
-              value={address.country}
-              autoComplete="country-name"
-              onChange={(event) => updateAddressField('country', event.target.value)}
-            />
-          </label>
+          <SuggestField
+            label={t.checkout.warehouse}
+            value={
+              address.warehouseSource
+                ? localizeNovaPoshta(address.warehouseSource, locale)
+                : address.warehouse
+            }
+            placeholder={t.checkout.warehouse}
+            options={warehouseOptions}
+            loading={warehousesLoading}
+            emptyText={t.checkout.noMatches}
+            disabled={!address.cityRef}
+            onOpen={() => void loadWarehouses(address.warehouse)}
+            onValueChange={updateWarehouse}
+            onSelect={(option) => {
+              setAddressSaved(false);
+              setAddress((current) => ({
+                ...current,
+                warehouse: option.label,
+                warehouseSource: option.source || option.label,
+                warehouseRef: option.id,
+              }));
+            }}
+          />
         </div>
 
+        {addressError ? <p className="mt-3 mb-0 text-sm text-[#C0392B]">{addressError}</p> : null}
         {addressSaved ? (
           <p className="mt-3 mb-0 text-center text-sm text-green-600">
-            {t.common.saving === 'Saving...' ? 'Saved' : 'Saved'}
+            {locale === 'uk' ? 'Збережено' : 'Saved'}
           </p>
         ) : null}
 

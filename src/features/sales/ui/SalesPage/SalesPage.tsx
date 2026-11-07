@@ -93,7 +93,11 @@ export function SalesDiscountDetails({ id }: { id: string }) {
           <h1 className="m-0 font-(family-name:--font-unbounded) text-[32px] font-semibold text-dark">
             {item.title}
           </h1>
-          {until ? <p className="mt-3 text-base text-dark/70">{t.salesPage.until.replace('{date}', until)}</p> : null}
+          {until ? (
+            <p className="mt-3 text-base text-dark/70">
+              {t.salesPage.until.replace('{date}', until)}
+            </p>
+          ) : null}
           <div className="mt-10 max-w-[360px]">
             <SaleCard item={item} href={item.productHref} />
           </div>

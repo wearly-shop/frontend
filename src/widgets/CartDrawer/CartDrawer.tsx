@@ -5,28 +5,24 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
+import { formatLocalizedPrice } from '@/features/catalog/lib/resolveVariantOffer';
 import { useCartDrawer } from '@/features/cart/context/CartDrawerContext';
+import { getCartLinePrice } from '@/features/sales/lib/cartDiscounts';
 import { useTranslation } from '@/i18n/useTranslation';
+import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
 import type { RootState } from '@/store/store';
 import { removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
 import type { CartItem } from '@/store/types';
 
 const DRAWER_ANIMATION_MS = 300;
 
-const formatCartPrice = (amount: number, currency: string) => {
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
-  return currency === 'USD' ? `$${formatted}` : `${formatted} ${currency}`;
-};
-
 export default function CartDrawer() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const dispatch = useDispatch();
   const { isOpen, closeCart } = useCartDrawer();
   const items = useSelector((state: RootState) => state.cart.items);
+  const { data: discounts } = useGetDiscountsQuery();
   const [isRendered, setIsRendered] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -82,7 +78,10 @@ export default function CartDrawer() {
   const cartItems = items.filter(
     (item) => typeof item.price === 'number' && typeof item.title === 'string',
   );
-  const estimatedTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const estimatedTotal = cartItems.reduce(
+    (sum, item) => sum + getCartLinePrice(item, discounts) * item.quantity,
+    0,
+  );
   const currency = cartItems[0]?.currency ?? 'USD';
 
   const changeQuantity = (item: CartItem, nextQuantity: number) => {
@@ -155,93 +154,114 @@ export default function CartDrawer() {
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3.5">
             <ul className="m-0 flex list-none flex-col gap-6 p-0">
-              {cartItems.map((item) => (
-                <li key={`${item.productId}-${item.variantId}`} className="flex gap-5">
-                  <div className="flex h-[188px] w-[145px] shrink-0 items-center justify-center bg-white-fa p-2.5">
-                    {item.imageSrc ? (
-                      <Image
-                        src={item.imageSrc}
-                        alt={item.imageAlt || item.title}
-                        width={146}
-                        height={188}
-                        className="h-full w-full object-contain"
-                      />
-                    ) : null}
-                  </div>
-
-                  <div className="flex min-w-0 flex-1 flex-col justify-between">
-                    <div>
-                      <p className="m-0 font-sans text-[16px] leading-[1.2] font-bold text-black">
-                        {item.brand}
-                      </p>
-                      <div className="mt-3 flex items-start justify-between gap-3">
-                        <p className="m-0 font-heading text-[16px] leading-[1.2] font-normal text-black">
-                          {item.title}
-                        </p>
-                        <p className="m-0 shrink-0 font-heading text-[24px] leading-[1.2] font-light text-black">
-                          {formatCartPrice(item.price * item.quantity, item.currency)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-8">
-                      <div className="flex h-11 w-[110px] items-center justify-between rounded-[10px] border border-black/40 px-2.5">
-                        <button
-                          type="button"
-                          aria-label={t.cartDrawer.decrease}
-                          className="inline-flex size-6 items-center justify-center border-none bg-transparent p-0 disabled:opacity-40"
-                          disabled={item.quantity <= 1}
-                          onClick={() => changeQuantity(item, item.quantity - 1)}
-                        >
-                          <Image
-                            src="/images/catalog/minus-icon.svg"
-                            alt=""
-                            width={24}
-                            height={24}
-                          />
-                        </button>
-                        <span className="font-sans text-[20px] leading-[1.2] font-normal text-black">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={t.cartDrawer.increase}
-                          className="inline-flex size-6 items-center justify-center border-none bg-transparent p-0"
-                          onClick={() => changeQuantity(item, item.quantity + 1)}
-                        >
-                          <Image
-                            src="/images/catalog/plus-icon.svg"
-                            alt=""
-                            width={24}
-                            height={24}
-                          />
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        aria-label={t.cartDrawer.remove}
-                        className="inline-flex size-6 items-center justify-center border-none bg-transparent p-0"
-                        onClick={() =>
-                          dispatch(
-                            removeFromCart({
-                              productId: item.productId,
-                              variantId: item.variantId,
-                            }),
-                          )
-                        }
-                      >
+              {cartItems.map((item) => {
+                const unitPrice = getCartLinePrice(item, discounts);
+                const hasDiscount = unitPrice < item.price;
+                return (
+                  <li key={`${item.productId}-${item.variantId}`} className="flex gap-5">
+                    <div className="flex h-[188px] w-[145px] shrink-0 items-center justify-center bg-white-fa p-2.5">
+                      {item.imageSrc ? (
                         <Image
-                          src="/images/catalog/basket-icon.svg"
-                          alt=""
-                          width={24}
-                          height={24}
+                          src={item.imageSrc}
+                          alt={item.imageAlt || item.title}
+                          width={146}
+                          height={188}
+                          className="h-full w-full object-contain"
                         />
-                      </button>
+                      ) : null}
                     </div>
-                  </div>
-                </li>
-              ))}
+
+                    <div className="flex min-w-0 flex-1 flex-col justify-between">
+                      <div>
+                        <p className="m-0 font-sans text-[16px] leading-[1.2] font-bold text-black">
+                          {item.brand}
+                        </p>
+                        <div className="mt-3 flex items-start justify-between gap-3">
+                          <p className="m-0 font-heading text-[16px] leading-[1.2] font-normal text-black">
+                            {item.title}
+                          </p>
+                          <div className="shrink-0 text-right">
+                            {hasDiscount ? (
+                              <p className="m-0 font-heading text-sm text-black/50 line-through">
+                                {formatLocalizedPrice(
+                                  item.price * item.quantity,
+                                  item.currency,
+                                  locale,
+                                  { maximumFractionDigits: 2 },
+                                )}
+                              </p>
+                            ) : null}
+                            <p className="m-0 font-heading text-[24px] leading-[1.2] font-light text-black">
+                              {formatLocalizedPrice(
+                                unitPrice * item.quantity,
+                                item.currency,
+                                locale,
+                                { maximumFractionDigits: 2 },
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-8">
+                        <div className="flex h-11 w-[110px] items-center justify-between rounded-[10px] border border-black/40 px-2.5">
+                          <button
+                            type="button"
+                            aria-label={t.cartDrawer.decrease}
+                            className="inline-flex size-6 items-center justify-center border-none bg-transparent p-0 disabled:opacity-40"
+                            disabled={item.quantity <= 1}
+                            onClick={() => changeQuantity(item, item.quantity - 1)}
+                          >
+                            <Image
+                              src="/images/catalog/minus-icon.svg"
+                              alt=""
+                              width={24}
+                              height={24}
+                            />
+                          </button>
+                          <span className="font-sans text-[20px] leading-[1.2] font-normal text-black">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={t.cartDrawer.increase}
+                            className="inline-flex size-6 items-center justify-center border-none bg-transparent p-0"
+                            onClick={() => changeQuantity(item, item.quantity + 1)}
+                          >
+                            <Image
+                              src="/images/catalog/plus-icon.svg"
+                              alt=""
+                              width={24}
+                              height={24}
+                            />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          aria-label={t.cartDrawer.remove}
+                          className="inline-flex size-6 items-center justify-center border-none bg-transparent p-0"
+                          onClick={() =>
+                            dispatch(
+                              removeFromCart({
+                                productId: item.productId,
+                                variantId: item.variantId,
+                              }),
+                            )
+                          }
+                        >
+                          <Image
+                            src="/images/catalog/basket-icon.svg"
+                            alt=""
+                            width={24}
+                            height={24}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
@@ -256,34 +276,36 @@ export default function CartDrawer() {
           </button>
         ) : (
           <div className="mt-auto flex flex-col gap-[50px] pt-4">
-          <div>
-            <div className="h-px w-full bg-black/40" />
-            <div className="mt-4 flex items-start justify-between gap-6">
-              <div className="flex max-w-[242px] flex-col gap-3">
-                <p className="m-0 font-heading text-[20px] leading-[1.2] font-normal text-black">
-                  {t.cartDrawer.estimatedTotal}
-                </p>
-                <p className="m-0 font-sans text-[16px] leading-[1.2] font-normal text-black/60">
-                  {t.cartDrawer.shippingNote}
+            <div>
+              <div className="h-px w-full bg-black/40" />
+              <div className="mt-4 flex items-start justify-between gap-6">
+                <div className="flex max-w-[242px] flex-col gap-3">
+                  <p className="m-0 font-heading text-[20px] leading-[1.2] font-normal text-black">
+                    {t.cartDrawer.estimatedTotal}
+                  </p>
+                  <p className="m-0 font-sans text-[16px] leading-[1.2] font-normal text-black/60">
+                    {t.cartDrawer.shippingNote}
+                  </p>
+                </div>
+                <p className="m-0 font-heading text-[20px] leading-[1.2] font-light text-black">
+                  {formatLocalizedPrice(estimatedTotal, currency, locale, {
+                    maximumFractionDigits: 2,
+                  })}
                 </p>
               </div>
-              <p className="m-0 font-heading text-[20px] leading-[1.2] font-light text-black">
-                {formatCartPrice(estimatedTotal, currency)}
-              </p>
             </div>
-          </div>
 
-          <button
-            type="button"
-            disabled={cartItems.length === 0}
-            className="inline-flex h-14 w-full items-center justify-center rounded-lg bg-dark px-5 font-heading text-[16px] leading-none font-normal text-white disabled:opacity-40"
-            onClick={() => {
-              closeCart();
-              router.push('/checkout');
-            }}
-          >
-            {t.cartDrawer.checkout}
-          </button>
+            <button
+              type="button"
+              disabled={cartItems.length === 0}
+              className="inline-flex h-14 w-full items-center justify-center rounded-lg bg-dark px-5 font-heading text-[16px] leading-none font-normal text-white disabled:opacity-40"
+              onClick={() => {
+                closeCart();
+                router.push('/checkout');
+              }}
+            >
+              {t.cartDrawer.checkout}
+            </button>
           </div>
         )}
       </aside>

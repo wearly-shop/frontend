@@ -4,6 +4,7 @@ import type {
   CatalogColor,
   CatalogSize,
   CurrencyAmount,
+  CurrencyWriteInput,
   ProductImageRecord,
   ProductVariant,
   ProductVariantWrite,
@@ -28,7 +29,10 @@ export const catalogMetaEndpoints = api.injectEndpoints({
       query: (body) => ({ url: '/api/product-variants/', method: 'POST', body }),
       invalidatesTags: ['Product'],
     }),
-    patchProductVariant: builder.mutation<ProductVariant, { id: number; body: ProductVariantWrite }>({
+    patchProductVariant: builder.mutation<
+      ProductVariant,
+      { id: number; body: ProductVariantWrite }
+    >({
       query: ({ id, body }) => ({ url: `/api/product-variants/${id}/`, method: 'PATCH', body }),
       invalidatesTags: ['Product'],
     }),
@@ -82,6 +86,22 @@ export const catalogMetaEndpoints = api.injectEndpoints({
     getCurrencies: builder.query<CurrencyAmount[], void>({
       query: () => '/api/currencies/',
       transformResponse: (response: unknown) => unwrapList<CurrencyAmount>(response),
+      providesTags: ['Currency'],
+    }),
+    createCurrency: builder.mutation<CurrencyAmount, CurrencyWriteInput>({
+      query: (body) => ({ url: '/api/currencies/', method: 'POST', body }),
+      invalidatesTags: ['Currency'],
+    }),
+    patchCurrency: builder.mutation<
+      CurrencyAmount,
+      { id: number; body: Partial<CurrencyWriteInput> }
+    >({
+      query: ({ id, body }) => ({ url: `/api/currencies/${id}/`, method: 'PATCH', body }),
+      invalidatesTags: ['Currency'],
+    }),
+    deleteCurrency: builder.mutation<void, number>({
+      query: (id) => ({ url: `/api/currencies/${id}/`, method: 'DELETE' }),
+      invalidatesTags: ['Currency'],
     }),
   }),
   overrideExisting: process.env.NODE_ENV !== 'production',
@@ -100,4 +120,7 @@ export const {
   usePatchProductImageMutation,
   useDeleteProductImageMutation,
   useGetCurrenciesQuery,
+  useCreateCurrencyMutation,
+  usePatchCurrencyMutation,
+  useDeleteCurrencyMutation,
 } = catalogMetaEndpoints;

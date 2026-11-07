@@ -1,9 +1,10 @@
 'use client';
 
 import Image from 'next/image';
-import { HiOutlineShoppingBag } from 'react-icons/hi2';
+import { useState } from 'react';
+import { HiChevronDown, HiOutlineShoppingBag } from 'react-icons/hi2';
 
-import { pickMainImageUrl } from '@/features/catalog/lib/resolveVariantOffer';
+import { formatLocalizedPrice, pickMainImageUrl } from '@/features/catalog/lib/resolveVariantOffer';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import { useGetProductImagesQuery } from '@/store/endpoints/catalogMetaEndpoints';
@@ -11,11 +12,11 @@ import { useGetOrdersQuery } from '@/store/endpoints/ordersEndpoints';
 import type { ApiOrder, ApiOrderItem, ProductImageRecord } from '@/store/types';
 
 const statusClass: Record<string, string> = {
-  CANCELLED: 'text-[#C0392B]',
-  DELIVERED: 'text-[#1B8A3E]',
-  SHIPPED: 'text-[#C4A000]',
-  PROCESSING: 'text-[#C4A000]',
-  PENDING: 'text-dark/70',
+  CANCELLED: 'border-[#f3c7c3] bg-[#fff1f0] text-[#C0392B]',
+  DELIVERED: 'border-[#b8e3c4] bg-[#eefaf1] text-[#1B8A3E]',
+  SHIPPED: 'border-[#f1d59a] bg-[#fff8e6] text-[#9a6b00]',
+  PROCESSING: 'border-[#c6d8ff] bg-[#eff5ff] text-[#2459b3]',
+  PENDING: 'border-[#d9dce2] bg-[#f5f6f8] text-[#5b6472]',
 };
 
 function formatOrderDate(value: string) {
@@ -26,12 +27,10 @@ function formatOrderDate(value: string) {
   return `${day}/${month}/${date.getFullYear()}`;
 }
 
-function formatMoney(amount: string, currency: string) {
+function formatMoney(amount: string, currency: string, locale: 'uk' | 'en') {
   const value = Number(amount);
   if (!Number.isFinite(value)) return amount;
-  const shown = Number.isInteger(value) ? String(value) : value.toFixed(2);
-  if (currency === 'USD') return `$${shown}`;
-  return `${shown} ${currency}`;
+  return formatLocalizedPrice(value, currency, locale, { maximumFractionDigits: 2 });
 }
 
 function itemImage(item: ApiOrderItem, images: ProductImageRecord[]) {
@@ -45,10 +44,12 @@ function itemImage(item: ApiOrderItem, images: ProductImageRecord[]) {
 function OrderProductRow({
   item,
   currency,
+  locale,
   images,
 }: {
   item: ApiOrderItem;
   currency: string;
+  locale: 'uk' | 'en';
   images: ProductImageRecord[];
 }) {
   const { t } = useTranslation();
@@ -69,14 +70,23 @@ function OrderProductRow({
         <p className="m-0 text-sm text-dark">{item.size}</p>
       </div>
       <p className="m-0 shrink-0 text-sm font-medium text-dark">
-        {formatMoney(item.line_total, currency)}
+        {formatMoney(item.line_total, currency, locale)}
       </p>
     </div>
   );
 }
 
-function OrderCard({ order, images }: { order: ApiOrder; images: ProductImageRecord[] }) {
+function OrderCard({
+  order,
+  images,
+  locale,
+}: {
+  order: ApiOrder;
+  images: ProductImageRecord[];
+  locale: 'uk' | 'en';
+}) {
   const { t } = useTranslation();
+  const [isExpanded, setIsExpanded] = useState(false);
   const statusLabel: Record<string, string> = {
     CANCELLED: t.orders.canceled,
     DELIVERED: t.orders.delivered,
@@ -102,35 +112,50 @@ function OrderCard({ order, images }: { order: ApiOrder; images: ProductImageRec
           <div>
             <p className="m-0 text-xs text-dark/50">{t.orders.totalAmount}</p>
             <p className="m-0 mt-1 text-sm font-medium text-dark">
-              {formatMoney(order.total_amount, order.currency_code)}
+              {formatMoney(order.total_amount, order.currency_code, locale)}
             </p>
           </div>
           <div>
             <p className="m-0 text-xs text-dark/50">{t.orders.status}</p>
-            <p
-              className={`m-0 mt-1 text-sm font-medium ${statusClass[order.status] ?? 'text-dark'}`}
-            >
-              {statusLabel[order.status] ?? order.status}
+            <p className="m-0 mt-1">
+              <span
+                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass[order.status] ?? 'border-neutral-200 bg-neutral-50 text-dark'}`}
+              >
+                {statusLabel[order.status] ?? order.status}
+              </span>
             </p>
           </div>
         </div>
         <button
           type="button"
-          className="h-10 shrink-0 cursor-pointer rounded-lg border-none bg-black px-4 text-sm text-white"
+          aria-expanded={isExpanded}
+          aria-controls={`order-items-${order.id}`}
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border-none bg-black px-4 text-sm text-white"
+          onClick={() => setIsExpanded((expanded) => !expanded)}
         >
           {t.orders.viewOrder}
+          <HiChevronDown
+            aria-hidden
+            className={`size-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+          />
         </button>
       </div>
-      <div className="divide-y divide-neutral-200 border-t border-neutral-200">
-        {order.items.map((item) => (
-          <OrderProductRow
-            key={item.id}
-            item={item}
-            currency={order.currency_code}
-            images={images}
-          />
-        ))}
-      </div>
+      {isExpanded ? (
+        <div
+          id={`order-items-${order.id}`}
+          className="divide-y divide-neutral-200 border-t border-neutral-200"
+        >
+          {order.items.map((item) => (
+            <OrderProductRow
+              key={item.id}
+              item={item}
+              currency={order.currency_code}
+              locale={locale}
+              images={images}
+            />
+          ))}
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -147,7 +172,7 @@ function EmptyOrders() {
 }
 
 export default function Orders() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { token } = useAuth();
   const ordersQuery = useGetOrdersQuery(undefined, { skip: !token });
   const orders = ordersQuery.data ?? [];
@@ -168,7 +193,7 @@ export default function Orders() {
   return (
     <div className="flex flex-col gap-4">
       {orders.map((order) => (
-        <OrderCard key={order.id} order={order} images={imagesQuery.data ?? []} />
+        <OrderCard key={order.id} order={order} images={imagesQuery.data ?? []} locale={locale} />
       ))}
     </div>
   );

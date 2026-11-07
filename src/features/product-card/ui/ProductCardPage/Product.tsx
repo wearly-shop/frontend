@@ -10,7 +10,8 @@ import { isCatalogListingSlug } from '@/features/catalog/model/catalogCategory';
 import ClothingProductCard from '@/features/catalog/ui/CatalogProductCard/CatalogProductCard';
 import { buildProductHref } from '@/features/catalog/lib/buildProductHref';
 import { mapApiProductToCatalogCard } from '@/features/catalog/lib/mapApiProductToCatalogCard';
-import { parseMoneyAmount, resolveVariantPrice } from '@/features/catalog/lib/resolveVariantOffer';
+import { resolveVariantPrice } from '@/features/catalog/lib/resolveVariantOffer';
+import { discountBadge, isDiscountCurrent, salePrice } from '@/features/sales/lib/saleOffer';
 
 import {
   buildVariantColorOptions,
@@ -35,6 +36,7 @@ import {
 } from '@/store/endpoints/productsEndpoints';
 
 import { useGetBrandByIdQuery } from '@/store/endpoints/brandsEndpoints';
+import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
 
 import {
   useGetCategoryByIdQuery,
@@ -58,8 +60,9 @@ const buildShowcaseImages = (params: {
     back: string;
     gallery: string;
   };
+  fallbackSrc: string;
 }) => {
-  const { title, images, imageAlt } = params;
+  const { title, images, imageAlt, fallbackSrc } = params;
 
   const allImageUrls = [...images]
     .sort((a, b) => {
@@ -76,11 +79,12 @@ const buildShowcaseImages = (params: {
 
   const uniqueImageUrls = allImageUrls.filter((src, index, array) => array.indexOf(src) === index);
 
-  const frontImage = uniqueImageUrls[0] ?? '';
-  const backImage = uniqueImageUrls[1] ?? frontImage;
+  const displayImageUrls = uniqueImageUrls.length ? uniqueImageUrls : [fallbackSrc];
+  const frontImage = displayImageUrls[0] ?? '';
+  const backImage = displayImageUrls[1] ?? frontImage;
 
   const galleryImages =
-    uniqueImageUrls.slice(2).length > 0 ? uniqueImageUrls.slice(2) : uniqueImageUrls;
+    displayImageUrls.slice(2).length > 0 ? displayImageUrls.slice(2) : displayImageUrls;
 
   return {
     main: {
@@ -174,6 +178,7 @@ export default function Product() {
   } = useGetProductImagesQuery();
 
   const { data: currenciesRaw = [] } = useGetCurrenciesQuery();
+  const { data: discounts = [] } = useGetDiscountsQuery();
 
   const {
     data: sizesRaw = [],
@@ -239,21 +244,46 @@ export default function Product() {
       if (current) return current;
     }
 
+    const preferredCurrency = locale === 'uk' ? 'UAH' : 'USD';
     const cheapest = [...productVariants].sort((left, right) => {
-      const leftPrice = parseMoneyAmount(left.price) ?? Number.POSITIVE_INFINITY;
-
-      const rightPrice = parseMoneyAmount(right.price) ?? Number.POSITIVE_INFINITY;
-
+      const baseLeftPrice =
+        resolveVariantPrice({ variants: [left], currencies: currenciesRaw, preferredCurrency })
+          ?.amount ?? Number.POSITIVE_INFINITY;
+      const baseRightPrice =
+        resolveVariantPrice({ variants: [right], currencies: currenciesRaw, preferredCurrency })
+          ?.amount ?? Number.POSITIVE_INFINITY;
+      const leftPrice = discounts
+        .filter(
+          (discount) =>
+            Number(discount.product_variant) === Number(left.id) && isDiscountCurrent(discount),
+        )
+        .reduce(
+          (best, discount) => Math.min(best, salePrice(baseLeftPrice, discount)),
+          baseLeftPrice,
+        );
+      const rightPrice = discounts
+        .filter(
+          (discount) =>
+            Number(discount.product_variant) === Number(right.id) && isDiscountCurrent(discount),
+        )
+        .reduce(
+          (best, discount) => Math.min(best, salePrice(baseRightPrice, discount)),
+          baseRightPrice,
+        );
       return leftPrice - rightPrice;
     })[0];
 
     return cheapest ?? findMatchingVariant({ variants: productVariants });
-  }, [productVariants, selectedVariantId]);
+  }, [currenciesRaw, discounts, locale, productVariants, selectedVariantId]);
 
   const selectedVariantImages = useMemo(
     () =>
-      getImagesForVariant(productImages, selectedVariant ? Number(selectedVariant.id) : undefined),
-    [productImages, selectedVariant],
+      getImagesForVariant(
+        productImages,
+        selectedVariant ? Number(selectedVariant.id) : undefined,
+        productVariants,
+      ),
+    [productImages, productVariants, selectedVariant],
   );
 
   // ==========================================
@@ -267,8 +297,12 @@ export default function Product() {
       title: localizedProductName,
       images: selectedVariantImages,
       imageAlt: t.product.imageAlt,
+      fallbackSrc:
+        locale === 'uk'
+          ? '/images/catalog/photo-placeholder-uk.svg'
+          : '/images/catalog/photo-placeholder-en.svg',
     });
-  }, [product, localizedProductName, selectedVariantImages, t.product.imageAlt]);
+  }, [locale, product, localizedProductName, selectedVariantImages, t.product.imageAlt]);
 
   // ==========================================
   // PRICE
@@ -279,9 +313,32 @@ export default function Product() {
       resolveVariantPrice({
         variants: selectedVariant ? [selectedVariant] : [],
         currencies: currenciesRaw,
+        preferredCurrency: locale === 'uk' ? 'UAH' : 'USD',
       }),
-    [currenciesRaw, selectedVariant],
+    [currenciesRaw, locale, selectedVariant],
   );
+  const promotion = useMemo(() => {
+    if (!selectedVariant || !offerPrice) return undefined;
+    const activeDiscounts = discounts
+      .filter(
+        (discount) =>
+          Number(discount.product_variant) === Number(selectedVariant.id) &&
+          isDiscountCurrent(discount),
+      )
+      .map((discount) => ({
+        discount,
+        price: salePrice(offerPrice.amount, discount),
+      }))
+      .filter((offer) => offer.price < offerPrice.amount)
+      .sort((left, right) => left.price - right.price);
+    const best = activeDiscounts[0];
+    if (!best) return undefined;
+    return {
+      current: best.price,
+      compareAt: offerPrice.amount,
+      badge: discountBadge(best.discount, locale, offerPrice.currency),
+    };
+  }, [discounts, locale, offerPrice, selectedVariant]);
 
   // ==========================================
   // SIZE OPTIONS
@@ -406,6 +463,7 @@ export default function Product() {
         sizesById: new Map(),
         images: similarRaw.images,
         currencies: currenciesRaw,
+        discounts,
         categoryIdBySlug: new Map(),
       });
 
@@ -414,7 +472,7 @@ export default function Product() {
         href: buildProductHref(routeCategory, item),
       };
     });
-  }, [currenciesRaw, locale, pathname, product, similarRaw]);
+  }, [currenciesRaw, discounts, locale, pathname, product, similarRaw]);
 
   // ==========================================
   // BREADCRUMBS
@@ -581,6 +639,7 @@ export default function Product() {
           current: offerPrice?.amount ?? 0,
           currency: offerPrice?.currency ?? 'USD',
         }}
+        promotion={promotion}
         code={selectedVariant?.sku || String(product.id)}
         sizes={sizeOptions}
         selectedSizeId={selectedVariant ? Number(selectedVariant.size) : undefined}

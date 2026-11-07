@@ -3,12 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { useLandingProduct } from '@/features/landing/lib/useLandingProduct';
 import { useLandingData } from '@/features/landing/lib/useLandingData';
 import FeaturedProductCard from '../FeaturedProductCard/FeaturedProductCard';
 import { landingSection } from '../landingSectionClasses';
 
 export default function FeaturedFragranceSection() {
   const { featuredFragrance } = useLandingData();
+  const catalogProduct = useLandingProduct(featuredFragrance.product.id);
 
   return (
     <section className={landingSection.section}>
@@ -18,7 +20,9 @@ export default function FeaturedFragranceSection() {
             href={featuredFragrance.product.href}
             image={featuredFragrance.product.image}
             title={featuredFragrance.product.title}
-            price={featuredFragrance.product.price}
+            price={catalogProduct?.price ?? featuredFragrance.product.price}
+            compareAt={catalogProduct?.compareAt}
+            badge={catalogProduct?.badge}
           />
           <Link
             href={featuredFragrance.product.href}

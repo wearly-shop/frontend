@@ -12,6 +12,7 @@ import {
   parseCsvParam,
   parseGenderParams,
   parseGroupParams,
+  parsePriceParam,
   toPartialCsvParam,
   type CatalogListingFilters,
 } from '@/features/catalog/model/catalogFilters';
@@ -49,6 +50,8 @@ export default function CatalogPage({ category }: CatalogPageProps) {
       brand: parseCsvParam(searchParams.get('brand')),
       color: parseCsvParam(searchParams.get('color')),
       size: parseCsvParam(searchParams.get('size')),
+      minPrice: parsePriceParam(searchParams.get('minPrice')),
+      maxPrice: parsePriceParam(searchParams.get('maxPrice')),
       sort: isCatalogSortOption(sortParam) ? sortParam : 'featured',
     };
   }, [searchParams]);
@@ -65,6 +68,8 @@ export default function CatalogPage({ category }: CatalogPageProps) {
     (filters.brand ?? []).join(','),
     (filters.color ?? []).join(','),
     (filters.size ?? []).join(','),
+    filters.minPrice,
+    filters.maxPrice,
     filters.sort,
   ].join('|');
 
@@ -101,10 +106,12 @@ export default function CatalogPage({ category }: CatalogPageProps) {
     Number(isPartial(filters.size, facets.sizes.length)) +
     Number(isPartial(filters.subcategory, facets.subcategories.length)) +
     Number(isPartial(filters.gender, CATALOG_GENDER_FILTERS.length)) +
-    Number(isPartial(filters.group, CATALOG_GROUP_FILTERS.length));
+    Number(isPartial(filters.group, CATALOG_GROUP_FILTERS.length)) +
+    Number(filters.minPrice !== undefined || filters.maxPrice !== undefined);
 
   const bannerCategory: CatalogScope =
-    category === 'fragrances' || (filters.subcategory ?? []).some((item) => isFragranceSubcategory(item))
+    category === 'fragrances' ||
+    (filters.subcategory ?? []).some((item) => isFragranceSubcategory(item))
       ? 'fragrances'
       : category;
 
@@ -123,7 +130,8 @@ export default function CatalogPage({ category }: CatalogPageProps) {
       selectedSubcategories.length === 1
         ? facets.subcategories.find(
             (item) =>
-              item.slug === selectedSubcategories[0] || String(item.id) === selectedSubcategories[0],
+              item.slug === selectedSubcategories[0] ||
+              String(item.id) === selectedSubcategories[0],
           )
         : undefined;
 
@@ -158,6 +166,8 @@ export default function CatalogPage({ category }: CatalogPageProps) {
         <CatalogToolbar
           stylesCount={products.length}
           onFilterClick={() => setIsFilterOpen(true)}
+          sort={filters.sort ?? 'featured'}
+          onSortChange={(sort) => updateParams({ sort: sort === 'featured' ? undefined : sort })}
           activeFilterCount={activeFilterCount}
         />
 
@@ -199,20 +209,22 @@ export default function CatalogPage({ category }: CatalogPageProps) {
         selectedSubcategories={filters.subcategory ?? []}
         selectedGenders={filters.gender ?? []}
         selectedGroups={filters.group ?? []}
-        sort={filters.sort ?? 'featured'}
+        selectedMinPrice={filters.minPrice}
+        selectedMaxPrice={filters.maxPrice}
         onApply={(next) => {
           const brandIds = facets.brands.map((item) => String(item.id));
           const colorIds = facets.colors.map((item) => String(item.id));
           const sizeIds = facets.sizes.map((item) => String(item.id));
           const subcategoryIds = facets.subcategories.map((item) => item.slug || String(item.id));
           updateParams({
-            sort: next.sort === 'featured' ? undefined : next.sort,
             gender: toPartialCsvParam(next.gender, CATALOG_GENDER_FILTERS),
             subcategory: toPartialCsvParam(next.subcategory, subcategoryIds),
             group: toPartialCsvParam(next.group, CATALOG_GROUP_FILTERS),
             size: toPartialCsvParam(next.size, sizeIds),
             color: toPartialCsvParam(next.color, colorIds),
             brand: toPartialCsvParam(next.brand, brandIds),
+            minPrice: next.minPrice.trim() ? String(Number(next.minPrice)) : undefined,
+            maxPrice: next.maxPrice.trim() ? String(Number(next.maxPrice)) : undefined,
           });
         }}
       />

@@ -1,6 +1,15 @@
 import type { Locale } from '@/i18n/config';
-import { formatCatalogPrice, resolveVariantPrice } from '@/features/catalog/lib/resolveVariantOffer';
-import type { CatalogColor, CatalogSize, CurrencyAmount, Discount, ProductVariant } from '@/store/types';
+import {
+  formatCatalogPrice,
+  resolveVariantPrice,
+} from '@/features/catalog/lib/resolveVariantOffer';
+import type {
+  CatalogColor,
+  CatalogSize,
+  CurrencyAmount,
+  Discount,
+  ProductVariant,
+} from '@/store/types';
 
 export function isPercentDiscount(discount: Discount) {
   const type = discount.discount_type.trim().toLowerCase();
@@ -23,22 +32,27 @@ export function isDiscountCurrent(discount: Discount, now = Date.now()) {
 export function salePrice(price: number, discount: Discount) {
   const amount = Number(discount.amount);
   if (!Number.isFinite(price) || !Number.isFinite(amount) || amount <= 0) return price;
-  if (isPercentDiscount(discount)) return Math.max(0, price * (1 - amount / 100));
-  return Math.max(0, price - amount);
+  const discountedPrice = isPercentDiscount(discount) ? price * (1 - amount / 100) : price - amount;
+  return Math.round(Math.max(0, discountedPrice) * 100) / 100;
 }
 
-export function discountBadge(discount: Discount, locale: Locale) {
+export function discountBadge(discount: Discount, locale: Locale, currency?: string) {
   const amount = Number(discount.amount);
   if (!Number.isFinite(amount) || amount <= 0) return '';
   if (isPercentDiscount(discount)) return `−${Math.round(amount)}%`;
-  return `−${formatCatalogPrice(amount, 'USD', locale)}`;
+  return `−${formatCatalogPrice(amount, currency ?? (locale === 'uk' ? 'UAH' : 'USD'), locale)}`;
 }
 
 export function variantOffer(
   variant: ProductVariant,
   currencies: CurrencyAmount[] | undefined,
+  locale: Locale,
 ) {
-  return resolveVariantPrice({ variants: [variant], currencies });
+  return resolveVariantPrice({
+    variants: [variant],
+    currencies,
+    preferredCurrency: locale === 'uk' ? 'UAH' : 'USD',
+  });
 }
 
 export function variantLabel(

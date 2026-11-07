@@ -5,6 +5,8 @@ import {
 } from '@/features/catalog/model/catalogCategory';
 import type { CatalogProduct } from '@/features/catalog/model/catalogProduct';
 import { buildProductHref } from '@/features/catalog/lib/buildProductHref';
+import { discountBadge, isDiscountCurrent, salePrice } from '@/features/sales/lib/saleOffer';
+import { toImageUrl } from '@/store/api/mappers/products.mapper';
 import {
   formatCatalogPrice,
   pickMainImageUrl,
@@ -17,6 +19,7 @@ import type {
   CatalogColor,
   CatalogSize,
   CurrencyAmount,
+  Discount,
   ProductImageRecord,
   ProductVariant,
   Subcategory,
@@ -44,6 +47,7 @@ type MapApiProductArgs = {
   sizesById: Map<number, CatalogSize>;
   images: ProductImageRecord[];
   currencies: CurrencyAmount[];
+  discounts: Discount[];
   categoryIdBySlug: Map<string, number>;
 };
 
@@ -74,6 +78,7 @@ export function mapApiProductToCatalogCard({
   sizesById,
   images,
   currencies,
+  discounts,
   categoryIdBySlug,
 }: MapApiProductArgs): CatalogProduct {
   const productId = Number(product.id);
@@ -86,7 +91,12 @@ export function mapApiProductToCatalogCard({
 
   const productImages = images.filter((image) => variantIds.has(Number(image.product_variant)));
 
-  const lowestPrice = resolveVariantPrice({ variants: productVariants, currencies });
+  const preferredCurrency = locale === 'uk' ? 'UAH' : 'USD';
+  const lowestPrice = resolveVariantPrice({
+    variants: productVariants,
+    currencies,
+    preferredCurrency,
+  });
   const subcategory = subcategoryById.get(Number(product.subcategory));
   const brand = brandById.get(Number(product.brand));
   const mainImageUrl = pickMainImageUrl(productImages);
@@ -122,10 +132,55 @@ export function mapApiProductToCatalogCard({
   const purchasable = resolvePurchasableVariant({
     variants: productVariants,
     currencies,
+    preferredCurrency,
     preferredVariantId: mainImage ? Number(mainImage.product_variant) : undefined,
     colorsById,
     sizesById,
   });
+  const saleOffers = productVariants.flatMap((variant) => {
+    const offer = resolveVariantPrice({
+      variants: [variant],
+      currencies,
+      preferredCurrency,
+    });
+    if (!offer) return [];
+
+    return discounts
+      .filter(
+        (discount) =>
+          Number(discount.product_variant) === Number(variant.id) && isDiscountCurrent(discount),
+      )
+      .map((discount) => ({
+        variant,
+        discount,
+        offer,
+        saleAmount: salePrice(offer.amount, discount),
+      }))
+      .filter(({ saleAmount, offer: baseOffer }) => saleAmount < baseOffer.amount);
+  });
+  const bestSale = saleOffers.sort((left, right) => left.saleAmount - right.saleAmount)[0];
+  const showSale = Boolean(bestSale && (!lowestPrice || bestSale.saleAmount < lowestPrice.amount));
+  const displayPrice = showSale ? bestSale!.saleAmount : lowestPrice?.amount;
+  const displayCurrency = showSale ? bestSale!.offer.currency : lowestPrice?.currency;
+  const saleImage = showSale
+    ? productImages
+        .filter((item) => Number(item.product_variant) === Number(bestSale!.variant.id))
+        .sort(
+          (left, right) =>
+            Number(right.is_main) - Number(left.is_main) || left.sort_order - right.sort_order,
+        )[0]
+    : undefined;
+  const displayImage = saleImage ? { src: toImageUrl(saleImage.image), alt: localizedName } : image;
+  const cartOffer = showSale
+    ? {
+        variantId: Number(bestSale!.variant.id),
+        price: bestSale!.offer.amount,
+        currency: bestSale!.offer.currency,
+        sku: bestSale!.variant.sku,
+        color: colorsById.get(Number(bestSale!.variant.color))?.name ?? '',
+        size: sizesById.get(Number(bestSale!.variant.size))?.name ?? '',
+      }
+    : purchasable;
 
   return {
     id: String(product.id),
@@ -135,8 +190,19 @@ export function mapApiProductToCatalogCard({
     type: subcategory?.name,
     title: localizedName,
     description: localizedDescription,
-    price: lowestPrice ? formatCatalogPrice(lowestPrice.amount, lowestPrice.currency, locale) : '—',
-    image,
+    price:
+      displayPrice != null && displayCurrency
+        ? formatCatalogPrice(displayPrice, displayCurrency, locale)
+        : '—',
+    compareAt:
+      showSale && bestSale
+        ? formatCatalogPrice(bestSale.offer.amount, bestSale.offer.currency, locale)
+        : undefined,
+    badge:
+      showSale && bestSale
+        ? discountBadge(bestSale.discount, locale, bestSale.offer.currency)
+        : undefined,
+    image: displayImage,
     sizes: uniqueSizes.length > 0 ? uniqueSizes : undefined,
     colors: uniqueColors.length > 0 ? uniqueColors : undefined,
     inStock,
@@ -144,9 +210,9 @@ export function mapApiProductToCatalogCard({
     brandId: product.brand,
     brandName: brand?.name,
     subcategoryId: product.subcategory,
-    colorIds: productVariants.map((variant) => variant.color),
-    sizeIds: productVariants.map((variant) => variant.size),
-    priceValue: lowestPrice?.amount,
+    colorIds: productVariants.flatMap((variant) => (variant.color == null ? [] : [variant.color])),
+    sizeIds: productVariants.flatMap((variant) => (variant.size == null ? [] : [variant.size])),
+    priceValue: displayPrice,
     genders: [...new Set(productVariants.map((variant) => variant.gender))],
     group: resolveProductGroup({
       subcategorySlug: subcategory?.slug,
@@ -155,19 +221,19 @@ export function mapApiProductToCatalogCard({
       categoryIdBySlug,
     }),
     stockTotal: productVariants.reduce((sum, variant) => sum + variant.stock, 0),
-    cartLine: purchasable
+    cartLine: cartOffer
       ? {
           productId,
-          variantId: purchasable.variantId,
+          variantId: cartOffer.variantId,
           brand: brand?.name ?? '',
           title: localizedName,
-          price: purchasable.price,
-          currency: purchasable.currency,
+          price: cartOffer.price,
+          currency: cartOffer.currency,
           imageSrc: image.src,
           imageAlt: image.alt,
-          sku: purchasable.sku,
-          color: purchasable.color,
-          size: purchasable.size,
+          sku: cartOffer.sku,
+          color: cartOffer.color,
+          size: cartOffer.size,
         }
       : undefined,
   };

@@ -27,6 +27,7 @@ import {
   useGetSizesQuery,
 } from '@/store/endpoints/catalogMetaEndpoints';
 import { useGetProductsRawQuery } from '@/store/endpoints/productsEndpoints';
+import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
 import type { Brand, CatalogColor, CatalogSize, Subcategory } from '@/store/types';
 
 function throttleRetryMs(error: unknown) {
@@ -60,10 +61,7 @@ function sortProducts(products: CatalogProduct[], sort: CatalogSortOption | unde
   }
 }
 
-function categorySlugFor(
-  categoryId: number | undefined,
-  categoryIdBySlug: Map<string, number>,
-) {
+function categorySlugFor(categoryId: number | undefined, categoryIdBySlug: Map<string, number>) {
   if (categoryId == null) return undefined;
   for (const [slug, id] of categoryIdBySlug) {
     if (id === categoryId) return slug;
@@ -121,6 +119,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
   const variantsQuery = useGetProductVariantsQuery();
   const imagesQuery = useGetProductImagesQuery();
   const currenciesQuery = useGetCurrenciesQuery();
+  const discountsQuery = useGetDiscountsQuery();
 
   const offerQueries = [
     variantsQuery,
@@ -238,6 +237,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     const variants = variantsQuery.data ?? [];
     const images = imagesQuery.data ?? [];
     const currencies = currenciesQuery.data ?? [];
+    const discounts = discountsQuery.data ?? [];
 
     const mapped = apiProducts
       .filter((product) => {
@@ -275,6 +275,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
           sizesById,
           images,
           currencies,
+          discounts,
           categoryIdBySlug,
         });
       });
@@ -312,6 +313,19 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         if (!hit) return false;
       }
       if (filters.type && product.type !== filters.type) return false;
+
+      if (
+        filters.minPrice !== undefined &&
+        (product.priceValue === undefined || product.priceValue < filters.minPrice)
+      ) {
+        return false;
+      }
+      if (
+        filters.maxPrice !== undefined &&
+        (product.priceValue === undefined || product.priceValue > filters.maxPrice)
+      ) {
+        return false;
+      }
 
       if (genderFilters.size > 0 && genderFilters.size < 2) {
         const genders = product.genders ?? [];
@@ -367,6 +381,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     variantsQuery.data,
     imagesQuery.data,
     currenciesQuery.data,
+    discountsQuery.data,
     category,
     locale,
     filters.q,
@@ -377,6 +392,8 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     filters.brand,
     filters.color,
     filters.size,
+    filters.minPrice,
+    filters.maxPrice,
     filters.sort,
   ]);
 

@@ -31,5 +31,7 @@ export type CatalogProduct = {
   colorIds?: number[];
   sizeIds?: number[];
   priceValue?: number;
+  compareAt?: string;
+  badge?: string;
   cartLine?: Omit<CartItem, 'quantity'>;
 };

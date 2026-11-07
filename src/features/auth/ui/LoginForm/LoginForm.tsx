@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDispatch } from 'react-redux';
 
+import { isAdminUser } from '@/app/admin/isAdminUser';
 import AuthInput from '@/features/auth/ui/AuthInput/AuthInput';
 import GoogleAuthButton from '@/features/auth/ui/GoogleAuthButton/GoogleAuthButton';
 import { extractApiError } from '@/features/auth/lib/apiError';
@@ -71,10 +72,10 @@ export default function LoginForm({
       logTokenExpirations(result.access, result.refresh);
       dispatch(setToken(result.access));
       dispatch(setAuthEmail(normalizedEmail));
-      await fetchCurrentUser();
+      const currentUser = await fetchCurrentUser().unwrap();
       await syncGuestFavorites();
       onSuccess?.();
-      router.push('/profile');
+      router.push(isAdminUser(currentUser, normalizedEmail) ? '/admin' : '/profile');
     } catch (error: unknown) {
       const detail = extractApiError(error) ?? '';
 

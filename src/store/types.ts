@@ -2,6 +2,8 @@ export interface Category {
   id: number;
   slug: string;
   name: string;
+  name_uk?: string | null;
+  name_en?: string | null;
   created_at: string;
   updated_at: string;
   is_active: boolean;
@@ -10,7 +12,9 @@ export interface Category {
 
 export interface CategoryCreateInput {
   slug: string;
-  name: string;
+  name?: string;
+  name_uk?: string;
+  name_en?: string;
   is_active: boolean;
   is_hidden: boolean;
 }
@@ -18,6 +22,8 @@ export interface CategoryCreateInput {
 export interface CategoryUpdateInput {
   slug?: string;
   name?: string;
+  name_uk?: string;
+  name_en?: string;
   is_active?: boolean;
   is_hidden?: boolean;
 }
@@ -26,6 +32,8 @@ export interface Subcategory {
   id: number;
   slug: string;
   name: string;
+  name_uk?: string | null;
+  name_en?: string | null;
   created_at: string;
   updated_at: string;
   is_active: boolean;
@@ -35,7 +43,9 @@ export interface Subcategory {
 
 export interface SubcategoryCreateInput {
   slug: string;
-  name: string;
+  name?: string;
+  name_uk?: string;
+  name_en?: string;
   is_active: boolean;
   is_hidden: boolean;
   category?: number;
@@ -44,6 +54,8 @@ export interface SubcategoryCreateInput {
 export interface SubcategoryUpdateInput {
   slug?: string;
   name?: string;
+  name_uk?: string;
+  name_en?: string;
   is_active?: boolean;
   is_hidden?: boolean;
   category?: number;
@@ -207,8 +219,26 @@ export interface ApiOrder {
   status: string;
   currency_code: string;
   total_amount: string;
+  promo_code?: string;
+  promo_discount?: string;
   items: ApiOrderItem[];
   created_at: string;
+}
+
+export interface AdminOrder extends ApiOrder {
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  user?: {
+    first_name?: string | null;
+    last_name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  } | null;
 }
 
 export interface Favorite {
@@ -240,10 +270,12 @@ export interface ApiProduct {
   description_en?: string | null;
 
   slug: string;
+  product_code?: string | null;
   brand: number;
   subcategory: number;
   is_active: boolean;
   is_hidden: boolean;
+  variants?: ProductVariant[];
 }
 
 export interface ProductWriteInput {
@@ -281,8 +313,8 @@ export type ProductVariantGender = 'male' | 'female' | 'unisex';
 export interface ProductVariant {
   id: number;
   product: number;
-  size: number;
-  color: number;
+  size: number | null;
+  color: number | null;
   sku: string;
   stock: number;
   price?: string | null;
@@ -292,11 +324,10 @@ export interface ProductVariant {
 
 export interface ProductVariantWrite {
   product: number;
-  size: number;
-  color: number;
+  size: number | null;
+  color: number | null;
   sku: string;
   stock: number;
-  price: string;
   gender: ProductVariantGender;
   is_active: boolean;
 }
@@ -325,6 +356,8 @@ export interface CurrencyAmount {
   currency_code: string;
   amount: string;
 }
+
+export type CurrencyWriteInput = Omit<CurrencyAmount, 'id'>;
 
 export interface ProductImage {
   src: string;

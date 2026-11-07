@@ -28,6 +28,7 @@ export type SaleProduct = {
   productHref: string;
   image: { src: string; alt: string };
   title: string;
+  saleAmount: number;
   price: string;
   compareAt: string;
   badge: string;
@@ -56,7 +57,7 @@ export function useSaleProducts() {
       if (!variant) return null;
 
       const product = productById.get(Number(variant.product));
-      const offer = variantOffer(variant, currenciesQuery.data);
+      const offer = variantOffer(variant, currenciesQuery.data, locale);
       if (!product || !offer) return null;
 
       const nextPrice = salePrice(offer.amount, discount);
@@ -68,7 +69,7 @@ export function useSaleProducts() {
         variantId: Number(variant.id),
         brand: product.brandName ?? product.cartLine?.brand ?? '',
         title: product.title,
-        price: nextPrice,
+        price: offer.amount,
         currency: offer.currency,
         imageSrc: product.image.src,
         imageAlt: product.image.alt,
@@ -84,15 +85,15 @@ export function useSaleProducts() {
         productHref: product.href,
         image: product.image,
         title: product.title,
+        saleAmount: nextPrice,
         price: formatCatalogPrice(nextPrice, offer.currency, locale),
         compareAt: formatCatalogPrice(offer.amount, offer.currency, locale),
-        badge: discountBadge(discount, locale),
+        badge: discountBadge(discount, locale, offer.currency),
         cartLine,
       };
     };
   }, [
     listing.products,
-    discountsQuery.data,
     variantsQuery.data,
     currenciesQuery.data,
     colorsQuery.data,
@@ -109,8 +110,7 @@ export function useSaleProducts() {
         const item = resolve(discount);
         if (!item) return;
         const current = bestByProduct.get(Number(item.productId));
-        const currentAmount = current ? Number(current.cartLine?.price) : Number.POSITIVE_INFINITY;
-        if (current && currentAmount <= Number(item.cartLine?.price)) return;
+        if (current && current.saleAmount <= item.saleAmount) return;
         bestByProduct.set(Number(item.productId), item);
       });
 
