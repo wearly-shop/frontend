@@ -3,12 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { useLandingProduct } from '@/features/landing/lib/useLandingProduct';
 import { useLandingData } from '@/features/landing/lib/useLandingData';
 import LandingProductCard from '../LandingProductCard/LandingProductCard';
 import { landingSection } from '../landingSectionClasses';
 
 export default function EyewearSection() {
   const { eyewear } = useLandingData();
+  const catalogProduct = useLandingProduct(eyewear.product.id);
 
   return (
     <section className={landingSection.section}>
@@ -19,7 +21,9 @@ export default function EyewearSection() {
             href={eyewear.product.href}
             image={eyewear.product.image}
             title={eyewear.product.title}
-            price={eyewear.product.price}
+            price={catalogProduct?.price ?? eyewear.product.price}
+            compareAt={catalogProduct?.compareAt}
+            badge={catalogProduct?.badge}
             imageClassName="object-contain"
           />
         </div>

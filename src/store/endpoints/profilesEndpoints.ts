@@ -3,6 +3,10 @@ import { Profile, ProfileUpdateInput } from '../types';
 
 const profilesEndpoints = api.injectEndpoints({
   endpoints: (builder) => ({
+    getCurrentProfile: builder.query<Profile, void>({
+      query: () => '/api/users/current-user/',
+      providesTags: ['Profile'],
+    }),
     getProfiles: builder.query<Profile[], void>({
       query: () => '/api/profiles/',
       providesTags: ['Profile'],
@@ -39,6 +43,7 @@ const profilesEndpoints = api.injectEndpoints({
 });
 
 export const {
+  useGetCurrentProfileQuery,
   useGetProfilesQuery,
   useGetProfileByIdQuery,
   useUpdateProfileMutation,

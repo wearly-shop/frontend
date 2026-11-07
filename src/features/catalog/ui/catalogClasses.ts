@@ -2,7 +2,7 @@ export const catalogSection = {
   banner:
     'relative left-1/2 mb-4 w-screen max-w-[100vw] -translate-x-1/2 overflow-hidden bg-cover bg-center bg-no-repeat after:pointer-events-none after:absolute after:inset-0 after:bg-black/20 max-md:h-[min(70dvh,520px)] max-md:bg-[center_22%] md:mb-6 md:h-[clamp(520px,59.03vw,850px)] md:bg-[center_18%]',
   bannerContent:
-    'layout-gutter relative z-1 mx-0 mr-auto box-border flex h-full w-full max-w-[600px] flex-col justify-end pb-10 pt-[calc(var(--site-header-offset)+16px)] md:justify-center md:pt-[calc(var(--site-header-offset)+24px)] md:pb-16',
+    'layout-container relative z-1 flex h-full flex-col justify-end pb-10 pt-[calc(var(--site-header-offset)+16px)] md:justify-center md:pt-[calc(var(--site-header-offset)+24px)] md:pb-16',
   bannerTitle:
     'm-0 mb-3 max-w-[560px] font-(family-name:--font-unbounded) text-[28px] leading-[1.15] font-bold text-white md:mb-6 md:text-4xl',
   bannerDescription:

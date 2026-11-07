@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { useLandingProduct } from '@/features/landing/lib/useLandingProduct';
 import { useLandingData } from '@/features/landing/lib/useLandingData';
 import LandingProductCard from '../LandingProductCard/LandingProductCard';
 import { landingSection } from '../landingSectionClasses';
@@ -10,6 +11,8 @@ import { landingSection } from '../landingSectionClasses';
 export default function FeaturedFramesSection() {
   const { featuredFrames } = useLandingData();
   const { lookEditorial, lookProduct, scentProduct, scentEditorial } = featuredFrames;
+  const lookCatalogProduct = useLandingProduct(lookProduct.id);
+  const scentCatalogProduct = useLandingProduct(scentProduct.id);
 
   return (
     <section className={landingSection.section}>
@@ -27,9 +30,7 @@ export default function FeaturedFramesSection() {
               quality={80}
               className="object-cover object-top"
             />
-            <p className={`${landingSection.editorialTitle} text-white`}>
-              {lookEditorial.title}
-            </p>
+            <p className={`${landingSection.editorialTitle} text-white`}>{lookEditorial.title}</p>
           </Link>
 
           <div className="w-full max-w-[413px] shrink-0 md:w-[413px]">
@@ -38,7 +39,9 @@ export default function FeaturedFramesSection() {
               href={lookProduct.href}
               image={lookProduct.image}
               title={lookProduct.title}
-              price={lookProduct.price}
+              price={lookCatalogProduct?.price ?? lookProduct.price}
+              compareAt={lookCatalogProduct?.compareAt}
+              badge={lookCatalogProduct?.badge}
               imageClassName="object-contain"
             />
           </div>
@@ -51,7 +54,9 @@ export default function FeaturedFramesSection() {
               href={scentProduct.href}
               image={scentProduct.image}
               title={scentProduct.title}
-              price={scentProduct.price}
+              price={scentCatalogProduct?.price ?? scentProduct.price}
+              compareAt={scentCatalogProduct?.compareAt}
+              badge={scentCatalogProduct?.badge}
               imageClassName="object-contain"
             />
           </div>
@@ -68,9 +73,7 @@ export default function FeaturedFramesSection() {
               quality={80}
               className="object-cover"
             />
-            <p className={`${landingSection.editorialTitle} text-white`}>
-              {scentEditorial.title}
-            </p>
+            <p className={`${landingSection.editorialTitle} text-white`}>{scentEditorial.title}</p>
           </Link>
         </div>
       </div>

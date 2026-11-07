@@ -10,6 +10,8 @@ type FeaturedProductCardProps = {
   image: { src: string; alt: string };
   title: string;
   price: string;
+  compareAt?: string;
+  badge?: string;
   imageFit?: 'contain' | 'cover';
 };
 
@@ -18,6 +20,8 @@ export default function FeaturedProductCard({
   image,
   title,
   price,
+  compareAt,
+  badge,
   imageFit = 'contain',
 }: FeaturedProductCardProps) {
   const { t } = useTranslation();
@@ -59,9 +63,23 @@ export default function FeaturedProductCard({
               {title}
             </h3>
           </Link>
-          <p className="m-0 font-(family-name:--font-pt-sans-caption) text-base font-medium text-dark">
-            {price}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {badge ? (
+              <span className="rounded-full bg-[#fff1f0] px-2 py-1 text-xs font-semibold text-[#d83b48]">
+                {badge}
+              </span>
+            ) : null}
+            <p
+              className={`m-0 font-(family-name:--font-pt-sans-caption) text-base font-medium ${
+                compareAt ? 'text-[#d83b48]' : 'text-dark'
+              }`}
+            >
+              {price}
+            </p>
+            {compareAt ? (
+              <p className="m-0 text-sm text-dark/45 line-through">{compareAt}</p>
+            ) : null}
+          </div>
         </div>
         <Link
           href={href}

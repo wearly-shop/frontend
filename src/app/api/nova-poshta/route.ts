@@ -68,9 +68,7 @@ async function loadCityIndex() {
     const letters = CITY_LETTERS.slice(offset, offset + 6);
     const batches = await Promise.all(
       letters.map((letter) =>
-        callNovaPoshta('getCities', { FindByString: letter, Limit: '80', Page: '1' }).catch(
-          () => [] as NpRecord[],
-        ),
+        callNovaPoshta('getCities', { FindByString: letter, Limit: '80', Page: '1' }),
       ),
     );
 

@@ -175,7 +175,7 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
               </Link>
             </li>
 
-            <li className="border-t border-black/8">
+            <li>
               <button
                 type="button"
                 className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent py-3 text-left font-(family-name:--font-unbounded) text-base font-normal text-dark"
@@ -222,11 +222,10 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
                 </ul>
               ) : null}
             </li>
+            <li className="border-t border-black/8 py-3">
+              <LanguageSwitcher variant="inline" />
+            </li>
           </ul>
-        </div>
-
-        <div className="flex shrink-0 items-center border-t border-black/8 px-4 py-4">
-          <LanguageSwitcher variant="inline" />
         </div>
       </nav>
     </div>

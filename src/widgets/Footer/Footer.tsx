@@ -6,6 +6,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { useTranslation } from '@/i18n/useTranslation';
 import NewsletterForm from '@/widgets/Footer/NewsletterForm';
+import BrandLogo from '@/widgets/Logo/BrandLogo';
 
 type FooterLinkItem = {
   label: string;
@@ -84,8 +85,20 @@ export default function Footer() {
 
   const paymentIcons = (
     <div className="flex items-center justify-start gap-2">
-      <Image src="/icons/applepay.svg" alt="Apple Pay" width={40} height={26} className="h-6 w-auto" />
-      <Image src="/icons/master-card.svg" alt="Mastercard" width={40} height={26} className="h-6 w-auto" />
+      <Image
+        src="/icons/applepay.svg"
+        alt="Apple Pay"
+        width={40}
+        height={26}
+        className="h-6 w-auto"
+      />
+      <Image
+        src="/icons/master-card.svg"
+        alt="Mastercard"
+        width={40}
+        height={26}
+        className="h-6 w-auto"
+      />
       <Image src="/icons/visa-1.svg" alt="Visa" width={40} height={26} className="h-6 w-auto" />
     </div>
   );
@@ -94,19 +107,13 @@ export default function Footer() {
     <footer className="bg-[#111111] py-8 pb-[max(2rem,env(safe-area-inset-bottom))] font-(family-name:--font-pt-sans-caption) text-white md:py-10">
       <div className="layout-container mx-auto box-border w-full max-w-[1440px]">
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-x-16">
-          <div className="flex max-w-[420px] flex-col gap-8">
+          <div className="flex w-full min-w-0 max-w-[420px] flex-col gap-8">
             <Link href="/" className="inline-flex max-w-full" aria-label="WEARLY — home">
-              <img
-                src="/icons/WEARLY.svg"
-                alt="WEARLY Logo"
-                width={210}
-                height={38}
-                className="block h-auto w-[180px] md:w-[210px]"
-              />
+              <BrandLogo size="footer" />
             </Link>
 
             <div className="flex flex-col gap-3">
-              <h2 className="m-0 font-(family-name:--font-unbounded) text-xl leading-none font-medium tracking-tight whitespace-nowrap">
+              <h2 className="m-0 font-(family-name:--font-unbounded) text-xl leading-tight font-medium tracking-tight">
                 {t.footer.newsletterTitle}
               </h2>
               <NewsletterForm />
@@ -115,41 +122,43 @@ export default function Footer() {
             <p className="m-0 text-sm leading-normal text-white/80">{t.footer.copyright}</p>
           </div>
 
-          <div className="lg:justify-self-end">
-          <nav aria-label="Footer">
-            <div className="grid grid-cols-3 gap-x-8 sm:gap-x-12">
-              {footerColumns.map((column) => (
-                <div key={column.title} className="flex w-[128px] flex-col gap-3">
-                  <h2 className="m-0 font-(family-name:--font-unbounded) text-sm leading-tight font-medium text-white">
-                    {column.title}
-                  </h2>
-                  <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                    {column.links.map((link) => (
-                      <li key={link.label}>
-                        <FooterLink
-                          href={link.href}
-                          className={
-                            link.icon ? `${linkClass} inline-flex items-center gap-2` : linkClass
-                          }
-                        >
-                          {link.icon ? (
-                            <>
-                              <Image src={link.icon} alt="" width={16} height={16} aria-hidden />
-                              <span>{link.label}</span>
-                            </>
-                          ) : (
-                            link.label
-                          )}
-                        </FooterLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </nav>
+          <div className="w-full min-w-0 lg:justify-self-end">
+            <nav aria-label="Footer">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-8">
+                {footerColumns.map((column) => (
+                  <div key={column.title} className="flex min-w-0 flex-col gap-3">
+                    <h2 className="m-0 font-(family-name:--font-unbounded) text-sm leading-tight font-medium text-white">
+                      {column.title}
+                    </h2>
+                    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                      {column.links.map((link) => (
+                        <li key={link.label}>
+                          <FooterLink
+                            href={link.href}
+                            className={
+                              link.icon
+                                ? `${linkClass} inline-flex items-center gap-2`
+                                : `${linkClass} break-words`
+                            }
+                          >
+                            {link.icon ? (
+                              <>
+                                <Image src={link.icon} alt="" width={16} height={16} aria-hidden />
+                                <span>{link.label}</span>
+                              </>
+                            ) : (
+                              link.label
+                            )}
+                          </FooterLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </nav>
 
-          <div className="mt-5 border-t border-white pt-4">{paymentIcons}</div>
+            <div className="mt-5 border-t border-white pt-4 lg:mt-[58px]">{paymentIcons}</div>
           </div>
         </div>
       </div>

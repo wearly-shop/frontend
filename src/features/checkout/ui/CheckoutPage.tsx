@@ -2,18 +2,30 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
+import { useAuth } from '@/features/auth/hooks/useAuth';
 import OrderShippedDialog from '@/features/checkout/ui/OrderShippedDialog';
 import SuggestField, { type SuggestOption } from '@/features/checkout/ui/SuggestField';
-import { flagImageSrc, phoneCountries } from '@/features/checkout/lib/phoneCountries';
+import { phoneCountries, splitPhoneNumber } from '@/features/checkout/lib/phoneCountries';
+import {
+  clearCheckoutAddress,
+  readSavedCheckoutAddress,
+  saveCheckoutAddress,
+  type SavedCheckoutAddress,
+} from '@/features/checkout/lib/savedCheckoutAddress';
 import {
   localizeArea,
   localizeNovaPoshta,
   localizeWarehouseKind,
 } from '@/features/checkout/lib/novaPoshtaText';
+import { formatLocalizedPrice } from '@/features/catalog/lib/resolveVariantOffer';
+import { getCartLinePrice } from '@/features/sales/lib/cartDiscounts';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
+import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
+import { useGetCurrentProfileQuery } from '@/store/endpoints/profilesEndpoints';
+import PhoneNumberField from '@/shared/PhoneNumberField';
 import type { RootState } from '@/store/store';
 import { clearCart, removeFromCart, setCartItemQuantity } from '@/store/slices/cartSlice';
 import type { CartItem } from '@/store/types';
@@ -26,21 +38,6 @@ type FieldErrors = Partial<
     string
   >
 >;
-
-type SavedAddress = {
-  firstName: string;
-  lastName: string;
-  phoneIso: string;
-  phone: string;
-  email: string;
-  city: string;
-  cityRef: string;
-  warehouse: string;
-  warehouseRef: string;
-  notes: string;
-};
-
-const SAVED_ADDRESS_KEY = 'wearly.checkout.address';
 
 const readOrderDetail = (payload: unknown) => {
   if (!payload || typeof payload !== 'object') return '';
@@ -64,10 +61,20 @@ const readOrderError = (
     noServerPrice: string;
     variantMissing: string;
     cartEmpty: string;
+    promoInvalid: string;
+    promoFirstOrderOnly: string;
+    promoNoEligibleItems: string;
   },
 ) => {
   const detail = readOrderDetail(payload);
   if (!detail) return messages.fallback;
+  if (detail === 'Invalid promo code.') return messages.promoInvalid;
+  if (detail === 'WELCOME10 is valid only for your first order.') {
+    return messages.promoFirstOrderOnly;
+  }
+  if (detail === 'WELCOME10 does not apply to sale items.') {
+    return messages.promoNoEligibleItems;
+  }
 
   const stock = detail.match(/^Not enough stock for (.+): requested (\d+), available (\d+)\.?$/);
   if (stock) {
@@ -103,28 +110,20 @@ const readOrderError = (
   return messages.fallback;
 };
 
-const formatPrice = (amount: number, currency: string) => {
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
-  return currency === 'USD' ? `$${formatted}` : `${formatted} ${currency}`;
-};
-
 const inputClass =
-  'h-12 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-dark outline-none placeholder:text-dark/45 focus:border-black';
+  'h-10 w-full rounded-[4px] border border-neutral-400 bg-white px-2.5 font-(family-name:--font-poppins) text-[13px] text-black outline-none placeholder:text-black/55 focus:border-black';
 
 export default function CheckoutPage() {
   const { t, locale } = useTranslation();
   const dispatch = useDispatch();
+  const { token } = useAuth();
   const items = useSelector((state: RootState) => state.cart.items);
-  const phoneListId = useId();
-  const phoneRootRef = useRef<HTMLDivElement>(null);
+  const { data: discounts } = useGetDiscountsQuery();
+  const { data: profile } = useGetCurrentProfileQuery(undefined, { skip: !token });
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phoneIso, setPhoneIso] = useState('UA');
-  const [phoneOpen, setPhoneOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
@@ -142,6 +141,7 @@ export default function CheckoutPage() {
   const [payment, setPayment] = useState<PaymentId | ''>('');
   const [agreed, setAgreed] = useState(false);
   const [promo, setPromo] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitNote, setSubmitNote] = useState('');
@@ -154,31 +154,52 @@ export default function CheckoutPage() {
   );
   const currency = cartItems[0]?.currency ?? 'USD';
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const discount = 0;
+  const productDiscount = cartItems.reduce(
+    (sum, item) => sum + (item.price - getCartLinePrice(item, discounts)) * item.quantity,
+    0,
+  );
+  const promoEligibleSubtotal = cartItems.reduce((sum, item) => {
+    const currentPrice = getCartLinePrice(item, discounts);
+    return currentPrice === item.price ? sum + currentPrice * item.quantity : sum;
+  }, 0);
+  const promoDiscount =
+    appliedPromo === 'WELCOME10'
+      ? Math.round((promoEligibleSubtotal * 0.1 + Number.EPSILON) * 100) / 100
+      : 0;
+  const discount = productDiscount + promoDiscount;
   const shippingFee = 0;
   const total = subtotal - discount + shippingFee;
   const selectedPhone = phoneCountries.find((item) => item.iso === phoneIso) ?? phoneCountries[0];
 
   useEffect(() => {
-    const raw = window.localStorage.getItem(SAVED_ADDRESS_KEY);
-    if (!raw) return;
-    try {
-      const saved = JSON.parse(raw) as SavedAddress;
-      setFirstName(saved.firstName || '');
-      setLastName(saved.lastName || '');
-      setPhoneIso(saved.phoneIso || 'UA');
-      setPhone(saved.phone || '');
-      setEmail(saved.email || '');
-      setCitySource(saved.city || '');
-      setCityRef(saved.cityRef || '');
-      setWarehouseSource(saved.warehouse || '');
-      setWarehouseRef(saved.warehouseRef || '');
-      setNotes(saved.notes || '');
-      setSaveAddress(true);
-    } catch {
-      window.localStorage.removeItem(SAVED_ADDRESS_KEY);
-    }
+    const saved = readSavedCheckoutAddress();
+    if (!saved) return;
+    setFirstName(saved.firstName || '');
+    setLastName(saved.lastName || '');
+    setPhoneIso(saved.phoneIso || 'UA');
+    setPhone(saved.phone || '');
+    setEmail(saved.email || '');
+    setCitySource(saved.city || '');
+    setCityRef(saved.cityRef || '');
+    setWarehouseSource(saved.warehouse || '');
+    setWarehouseRef(saved.warehouseRef || '');
+    setNotes(saved.notes || '');
+    setSaveAddress(true);
   }, []);
+
+  useEffect(() => {
+    if (!profile) return;
+    const saved = readSavedCheckoutAddress();
+
+    if (!firstName && !saved?.firstName && profile.first_name) setFirstName(profile.first_name);
+    if (!lastName && !saved?.lastName && profile.last_name) setLastName(profile.last_name);
+    if (!email && !saved?.email && profile.user?.email) setEmail(profile.user.email);
+    if (!phone && !saved?.phone && profile.phone) {
+      const parsedPhone = splitPhoneNumber(profile.phone);
+      setPhoneIso(parsedPhone.countryIso);
+      setPhone(parsedPhone.nationalNumber);
+    }
+  }, [email, firstName, lastName, phone, profile]);
 
   useEffect(() => {
     if (citySource) setCity(localizeNovaPoshta(citySource, locale));
@@ -198,15 +219,6 @@ export default function CheckoutPage() {
       })),
     );
   }, [locale, citySource, warehouseSource]);
-
-  useEffect(() => {
-    if (!phoneOpen) return undefined;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!phoneRootRef.current?.contains(event.target as Node)) setPhoneOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [phoneOpen]);
 
   const cityTimer = useRef<number | null>(null);
   const warehouseTimer = useRef<number | null>(null);
@@ -323,7 +335,7 @@ export default function CheckoutPage() {
     }
 
     if (saveAddress) {
-      const saved: SavedAddress = {
+      const saved: SavedCheckoutAddress = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         phoneIso,
@@ -335,9 +347,9 @@ export default function CheckoutPage() {
         warehouseRef,
         notes: notes.trim(),
       };
-      window.localStorage.setItem(SAVED_ADDRESS_KEY, JSON.stringify(saved));
+      saveCheckoutAddress(saved);
     } else {
-      window.localStorage.removeItem(SAVED_ADDRESS_KEY);
+      clearCheckoutAddress();
     }
 
     const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -373,6 +385,7 @@ export default function CheckoutPage() {
         currency_code: currency,
         language: locale === 'en' ? 'en' : 'uk',
         payment_method: payment,
+        promo_code: appliedPromo,
         items: lines,
         ...(lines.length === 1
           ? {
@@ -397,19 +410,32 @@ export default function CheckoutPage() {
       }
       const payload = (await response.json().catch(() => null)) as unknown;
       if (!response.ok) {
-        setSubmitNote(
-          response.status === 502
-            ? t.checkout.emailFailed
-            : readOrderError(payload, {
-                fallback: t.checkout.orderFailed,
-                notEnoughStock: t.checkout.notEnoughStock,
-                outOfStock: t.checkout.outOfStock,
-                itemUnavailable: t.checkout.itemUnavailable,
-                noServerPrice: t.checkout.noServerPrice,
-                variantMissing: t.checkout.variantMissing,
-                cartEmpty: t.checkout.cartEmpty,
-              }),
-        );
+        const orderError = readOrderError(payload, {
+          fallback: t.checkout.orderFailed,
+          notEnoughStock: t.checkout.notEnoughStock,
+          outOfStock: t.checkout.outOfStock,
+          itemUnavailable: t.checkout.itemUnavailable,
+          noServerPrice: t.checkout.noServerPrice,
+          variantMissing: t.checkout.variantMissing,
+          cartEmpty: t.checkout.cartEmpty,
+          promoInvalid: t.checkout.promoInvalid,
+          promoFirstOrderOnly: t.checkout.promoFirstOrderOnly,
+          promoNoEligibleItems: t.checkout.promoNoEligibleItems,
+        });
+        const promoRejected =
+          appliedPromo &&
+          [
+            'Invalid promo code.',
+            'WELCOME10 is valid only for your first order.',
+            'WELCOME10 does not apply to sale items.',
+          ].includes(readOrderDetail(payload));
+        if (promoRejected) {
+          setAppliedPromo('');
+          setPromoMessage(orderError);
+          setSubmitNote(t.checkout.promoRejectedRetry);
+          return;
+        }
+        setSubmitNote(response.status === 502 ? t.checkout.emailFailed : orderError);
         return;
       }
       dispatch(clearCart());
@@ -428,37 +454,48 @@ export default function CheckoutPage() {
   ];
 
   return (
-    <section className="layout-container bg-white py-8 text-dark md:py-12">
-      <h1 className="m-0 text-[32px] leading-tight font-medium md:text-4xl">
+    <section className="layout-container max-w-[1240px] bg-white py-6 text-dark md:py-8">
+      <h1 className="m-0 font-(family-name:--font-poppins) text-[28px] leading-tight font-medium text-black md:text-[32px]">
         {t.checkout.metaTitle}
       </h1>
 
       <form
-        className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(280px,460px)]"
+        className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-20"
         onSubmit={onSubmit}
         noValidate
       >
         <div className="flex min-w-0 flex-col gap-8">
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-2">
-              <h2 className="m-0 text-xl font-medium">{t.checkout.personalData}</h2>
-              <Image src="/images/catalog/Edit.svg" alt="" width={20} height={20} />
+          <section aria-labelledby="checkout-personal-title" className="flex flex-col gap-3">
+            <div className="flex items-center gap-2 border-b border-black/25 pb-2">
+              <span className="font-(family-name:--font-poppins) text-[14px] font-medium text-black">
+                1.
+              </span>
+              <h2
+                id="checkout-personal-title"
+                className="m-0 font-(family-name:--font-poppins) text-[16px] leading-tight font-medium text-black"
+              >
+                {t.checkout.personalInfo}
+              </h2>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 mobile:grid-cols-2">
               <Field error={errors.firstName}>
+                <span className="font-(family-name:--font-poppins) text-[11px] text-black">
+                  {t.checkout.firstName}
+                </span>
                 <input
                   value={firstName}
-                  placeholder={t.checkout.firstName}
                   autoComplete="given-name"
                   className={inputClass}
                   onChange={(event) => setFirstName(event.target.value)}
                 />
               </Field>
               <Field error={errors.lastName}>
+                <span className="font-(family-name:--font-poppins) text-[11px] text-black">
+                  {t.checkout.lastName}
+                </span>
                 <input
                   value={lastName}
-                  placeholder={t.checkout.lastName}
                   autoComplete="family-name"
                   className={inputClass}
                   onChange={(event) => setLastName(event.target.value)}
@@ -466,77 +503,26 @@ export default function CheckoutPage() {
               </Field>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div ref={phoneRootRef} className="relative flex flex-col gap-1.5">
-                <span className="text-sm">{t.checkout.phone}</span>
-                <div
-                  className={`flex h-12 items-center gap-2 rounded-lg border bg-white px-3 ${errors.phone ? 'border-error' : 'border-neutral-300'}`}
-                >
-                  <button
-                    type="button"
-                    aria-label={t.checkout.phoneCode}
-                    aria-expanded={phoneOpen}
-                    aria-controls={phoneListId}
-                    className="inline-flex shrink-0 items-center border-0 bg-transparent p-0"
-                    onClick={() => setPhoneOpen((open) => !open)}
-                  >
-                    <Image
-                      src={flagImageSrc(selectedPhone.iso)}
-                      alt=""
-                      width={28}
-                      height={20}
-                      className="h-5 w-7 rounded-xs object-cover"
-                    />
-                  </button>
-                  <span className="text-sm text-dark/55">{selectedPhone.dial}</span>
-                  <input
-                    inputMode="numeric"
-                    value={phone}
-                    placeholder={t.checkout.phonePlaceholder}
-                    autoComplete="tel-national"
-                    className="h-full min-w-0 flex-1 border-0 bg-transparent text-sm text-dark outline-none placeholder:text-dark/45"
-                    onChange={(event) => setPhone(event.target.value.replace(/[^\d\s]/g, ''))}
-                  />
-                </div>
-                {phoneOpen ? (
-                  <ul
-                    id={phoneListId}
-                    role="listbox"
-                    className="absolute top-full z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
-                  >
-                    {phoneCountries.map((item) => (
-                      <li key={item.iso}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={item.iso === phoneIso}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-black/5"
-                          onClick={() => {
-                            setPhoneIso(item.iso);
-                            setPhoneOpen(false);
-                          }}
-                        >
-                          <Image
-                            src={flagImageSrc(item.iso)}
-                            alt=""
-                            width={28}
-                            height={20}
-                            className="h-5 w-7 rounded-xs object-cover"
-                          />
-                          <span className="text-sm">
-                            {locale === 'uk' ? item.nameUk : item.nameEn}
-                          </span>
-                          <span className="ml-auto text-sm text-dark/55">{item.dial}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {errors.phone ? <span className="text-xs text-error">{errors.phone}</span> : null}
-              </div>
+            <div className="grid grid-cols-1 gap-3 mobile:grid-cols-2">
+              <PhoneNumberField
+                label={t.checkout.phone}
+                value={phone}
+                countryIso={phoneIso}
+                onChange={setPhone}
+                onCountryChange={setPhoneIso}
+                placeholder={t.checkout.phonePlaceholder}
+                error={errors.phone}
+                locale={locale}
+                labelClass="font-(family-name:--font-poppins) text-[11px] text-black"
+                inputClass={`flex h-10 min-w-0 items-center gap-1.5 rounded-[4px] border bg-white px-2 ${
+                  errors.phone ? 'border-error' : 'border-neutral-400'
+                }`}
+              />
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm">{t.checkout.email}</span>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="font-(family-name:--font-poppins) text-[11px] text-black">
+                  {t.checkout.email}
+                </span>
                 <input
                   type="email"
                   value={email}
@@ -547,6 +533,27 @@ export default function CheckoutPage() {
                 />
                 {errors.email ? <span className="text-xs text-error">{errors.email}</span> : null}
               </label>
+            </div>
+          </section>
+
+          <section aria-labelledby="checkout-delivery-title" className="flex flex-col gap-3">
+            <div className="flex items-center gap-2 border-b border-black/25 pb-2">
+              <span className="font-(family-name:--font-poppins) text-[14px] font-medium text-black">
+                2.
+              </span>
+              <h2
+                id="checkout-delivery-title"
+                className="m-0 font-(family-name:--font-poppins) text-[16px] leading-tight font-medium text-black"
+              >
+                {t.checkout.deliveryMethod}
+              </h2>
+              <Image
+                src="/images/catalog/new-posta-icon.png"
+                alt={t.checkout.novaPoshta}
+                width={40}
+                height={24}
+                className="h-5 w-auto object-contain"
+              />
             </div>
 
             <SuggestField
@@ -612,34 +619,34 @@ export default function CheckoutPage() {
             <textarea
               value={notes}
               placeholder={t.checkout.notes}
-              rows={4}
-              className="min-h-28 w-full resize-y rounded-lg border border-neutral-300 px-3 py-3 text-sm text-dark outline-none placeholder:text-dark/45 focus:border-black"
+              rows={2}
+              className="h-14 min-h-14 w-full resize-y rounded-[4px] border border-neutral-400 bg-white px-2.5 py-2 font-(family-name:--font-poppins) text-[12px] text-black outline-none placeholder:text-black/55 focus:border-black"
               onChange={(event) => setNotes(event.target.value)}
             />
 
-            <label className="flex items-start gap-3">
+            <label className="flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={saveAddress}
-                className="mt-0.5 size-5 shrink-0 accent-black"
+                className="size-3 shrink-0 accent-black"
                 onChange={(event) => setSaveAddress(event.target.checked)}
               />
-              <span className="text-xs text-dark/55">{t.checkout.saveAddress}</span>
+              <span className="font-(family-name:--font-poppins) text-[10px] text-black/70">
+                {t.checkout.saveAddress}
+              </span>
             </label>
-          </div>
+          </section>
 
-          <div className="flex flex-col gap-4">
-            <h2 className="m-0 text-xl font-medium">{t.checkout.deliveryMethod}</h2>
-            <Image
-              src="/images/catalog/new-posta-icon.png"
-              alt={t.checkout.novaPoshta}
-              width={92}
-              height={60}
-              className="h-14 w-auto object-contain object-left"
-            />
-            <p className="m-0 text-sm">{t.checkout.paymentMethod}</p>
+          <section aria-labelledby="checkout-payment-title" className="flex flex-col gap-3">
+            <h2
+              id="checkout-payment-title"
+              className="m-0 border-b border-black/25 pb-2 font-(family-name:--font-poppins) text-[16px] leading-tight font-medium text-black"
+            >
+              <span className="mr-2">3.</span>
+              {t.checkout.paymentMethod}
+            </h2>
             <div
-              className="flex flex-wrap gap-4"
+              className="flex flex-wrap gap-2"
               role="radiogroup"
               aria-label={t.checkout.paymentMethod}
             >
@@ -650,7 +657,7 @@ export default function CheckoutPage() {
                   role="radio"
                   aria-checked={payment === method.id}
                   aria-label={method.alt}
-                  className={`inline-flex h-14 w-24 items-center justify-center rounded-lg border bg-white p-2 ${
+                  className={`inline-flex h-9 w-[68px] items-center justify-center rounded-[3px] border bg-white p-1 ${
                     payment === method.id ? 'border-black' : 'border-neutral-300'
                   }`}
                   onClick={() => setPayment(method.id)}
@@ -658,9 +665,9 @@ export default function CheckoutPage() {
                   <Image
                     src={method.src}
                     alt=""
-                    width={72}
-                    height={36}
-                    className="h-8 w-auto object-contain"
+                    width={56}
+                    height={28}
+                    className="h-6 w-auto object-contain"
                   />
                 </button>
               ))}
@@ -670,10 +677,10 @@ export default function CheckoutPage() {
               <input
                 type="checkbox"
                 checked={agreed}
-                className="mt-0.5 size-5 shrink-0 accent-black"
+                className="mt-0.5 size-3 shrink-0 accent-black"
                 onChange={(event) => setAgreed(event.target.checked)}
               />
-              <span className="text-xs text-dark/55 underline">
+              <span className="font-(family-name:--font-poppins) text-[10px] text-dark/55 underline">
                 <Link href="/terms" className="text-inherit">
                   {t.checkout.terms}
                 </Link>
@@ -684,16 +691,16 @@ export default function CheckoutPage() {
               </span>
             </label>
             {errors.terms ? <p className="m-0 text-xs text-error">{errors.terms}</p> : null}
-          </div>
+          </section>
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-5">
+        <aside className="flex min-w-0 flex-col gap-4">
           <div>
-            <div className="flex items-center justify-between pb-3">
-              <h2 className="m-0 text-xl font-medium">{t.checkout.shoppingCard}</h2>
-              <p className="m-0 text-lg">{t.checkout.price}</p>
+            <div className="flex items-center justify-between border-b border-black/25 pb-2">
+              <h2 className="m-0 font-(family-name:--font-poppins) text-[16px] leading-tight font-medium text-black">
+                {t.checkout.shoppingCard}
+              </h2>
             </div>
-            <div className="h-px bg-black/20" />
             {cartItems.length === 0 ? (
               <div className="py-10 text-center">
                 <p className="m-0 text-lg">{t.checkout.emptyTitle}</p>
@@ -707,138 +714,217 @@ export default function CheckoutPage() {
               </div>
             ) : (
               <ul className="m-0 list-none p-0">
-                {cartItems.map((item) => (
-                  <li
-                    key={`${item.productId}-${item.variantId}`}
-                    className="border-b border-black/15 py-4"
-                  >
-                    <div className="flex gap-3">
-                      <div className="relative h-28 w-24 shrink-0 bg-neutral-100">
-                        {item.imageSrc ? (
-                          <Image
-                            src={item.imageSrc}
-                            alt={item.imageAlt || item.title}
-                            fill
-                            sizes="96px"
-                            className="object-contain"
-                          />
-                        ) : null}
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="m-0 text-sm font-semibold">{item.brand}</p>
-                            <p className="m-0 mt-1 text-sm">{item.title}</p>
-                          </div>
-                          <p className="m-0 shrink-0 text-sm">
-                            {formatPrice(item.price * item.quantity, item.currency)}
-                          </p>
-                        </div>
-                        <p className="m-0 mt-2 text-xs text-dark/60">
-                          {t.checkout.sku}: {item.sku || '—'}
-                          <br />
-                          {t.checkout.color}: {item.color || '—'}
-                          <br />
-                          {t.checkout.size}: {item.size || '—'}
-                        </p>
-                        <div className="mt-3 flex items-center gap-4">
-                          <div className="flex h-9 w-24 items-center justify-between rounded-lg border border-neutral-300 px-2">
-                            <button
-                              type="button"
-                              aria-label={t.checkout.decrease}
-                              disabled={item.quantity <= 1}
-                              className="inline-flex size-6 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
-                              onClick={() => changeQuantity(item, item.quantity - 1)}
-                            >
-                              <Image
-                                src="/images/catalog/minus-icon.svg"
-                                alt=""
-                                width={16}
-                                height={16}
-                              />
-                            </button>
-                            <span className="text-sm">{item.quantity}</span>
-                            <button
-                              type="button"
-                              aria-label={t.checkout.increase}
-                              className="inline-flex size-6 items-center justify-center border-0 bg-transparent p-0"
-                              onClick={() => changeQuantity(item, item.quantity + 1)}
-                            >
-                              <Image
-                                src="/images/catalog/plus-icon.svg"
-                                alt=""
-                                width={16}
-                                height={16}
-                              />
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={t.checkout.remove}
-                            className="inline-flex size-8 items-center justify-center border-0 bg-transparent p-0"
-                            onClick={() =>
-                              dispatch(
-                                removeFromCart({
-                                  productId: item.productId,
-                                  variantId: item.variantId,
-                                }),
-                              )
-                            }
-                          >
+                {cartItems.map((item) => {
+                  const unitPrice = getCartLinePrice(item, discounts);
+                  const hasDiscount = unitPrice < item.price;
+                  return (
+                    <li
+                      key={`${item.productId}-${item.variantId}`}
+                      className="border-b border-black/20 py-3"
+                    >
+                      <div className="flex gap-2.5">
+                        <div className="relative h-20 w-16 shrink-0 bg-neutral-100">
+                          {item.imageSrc ? (
                             <Image
-                              src="/images/catalog/basket-delete-icon.svg"
-                              alt=""
-                              width={20}
-                              height={20}
+                              src={item.imageSrc}
+                              alt={item.imageAlt || item.title}
+                              fill
+                              sizes="64px"
+                              className="object-contain"
                             />
-                          </button>
+                          ) : null}
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <p className="m-0 font-(family-name:--font-poppins) text-[12px] font-semibold text-black">
+                                {item.brand}
+                              </p>
+                              <p className="m-0 mt-0.5 font-(family-name:--font-poppins) text-[11px] leading-tight text-black">
+                                {item.title}
+                              </p>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              {hasDiscount ? (
+                                <p className="m-0 font-(family-name:--font-poppins) text-[10px] text-black/50 line-through">
+                                  {formatLocalizedPrice(
+                                    item.price * item.quantity,
+                                    item.currency,
+                                    locale,
+                                    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                                  )}
+                                </p>
+                              ) : null}
+                              <p className="m-0 font-(family-name:--font-poppins) text-[12px] text-black">
+                                {formatLocalizedPrice(
+                                  unitPrice * item.quantity,
+                                  item.currency,
+                                  locale,
+                                  { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          <p className="m-0 mt-1 font-(family-name:--font-poppins) text-[10px] leading-[1.35] text-black/70">
+                            {t.checkout.sku}: {item.sku || '—'}
+                            <br />
+                            {t.checkout.color}: {item.color || '—'}
+                            <br />
+                            {t.checkout.size}: {item.size || '—'}
+                          </p>
+                          <div className="mt-2 flex items-center gap-2">
+                            <div className="flex h-6 w-[62px] items-center justify-between rounded-[3px] border border-neutral-300 px-1">
+                              <button
+                                type="button"
+                                aria-label={t.checkout.decrease}
+                                disabled={item.quantity <= 1}
+                                className="inline-flex size-5 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-40"
+                                onClick={() => changeQuantity(item, item.quantity - 1)}
+                              >
+                                <Image
+                                  src="/images/catalog/minus-icon.svg"
+                                  alt=""
+                                  width={12}
+                                  height={12}
+                                />
+                              </button>
+                              <span className="text-[11px]">{item.quantity}</span>
+                              <button
+                                type="button"
+                                aria-label={t.checkout.increase}
+                                className="inline-flex size-5 items-center justify-center border-0 bg-transparent p-0"
+                                onClick={() => changeQuantity(item, item.quantity + 1)}
+                              >
+                                <Image
+                                  src="/images/catalog/plus-icon.svg"
+                                  alt=""
+                                  width={12}
+                                  height={12}
+                                />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={t.checkout.remove}
+                              className="inline-flex size-6 items-center justify-center border-0 bg-transparent p-0"
+                              onClick={() =>
+                                dispatch(
+                                  removeFromCart({
+                                    productId: item.productId,
+                                    variantId: item.variantId,
+                                  }),
+                                )
+                              }
+                            >
+                              <Image
+                                src="/images/catalog/basket-delete-icon.svg"
+                                alt=""
+                                width={16}
+                                height={16}
+                              />
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
 
-          <h2 className="m-0 text-xl font-medium">{t.checkout.estimatedTotal}</h2>
           <div className="flex flex-col gap-3 sm:flex-row">
             <input
               value={promo}
               placeholder={t.checkout.promo}
               className={inputClass}
-              onChange={(event) => setPromo(event.target.value)}
+              onChange={(event) => {
+                setPromo(event.target.value);
+                setAppliedPromo('');
+                setPromoMessage('');
+              }}
             />
             <button
               type="button"
-              className="h-12 shrink-0 cursor-pointer rounded-lg border-none bg-black px-5 text-sm text-white"
-              onClick={() => setPromoMessage(t.checkout.promoUnavailable)}
+              disabled={!promo.trim()}
+              className="h-10 shrink-0 cursor-pointer rounded-[3px] border-none bg-black px-5 font-(family-name:--font-poppins) text-[12px] text-white disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => {
+                const normalizedCode = promo.trim().toUpperCase();
+                if (normalizedCode !== 'WELCOME10') {
+                  setAppliedPromo('');
+                  setPromoMessage(t.checkout.promoInvalid);
+                  return;
+                }
+                if (promoEligibleSubtotal <= 0) {
+                  setAppliedPromo('');
+                  setPromoMessage(t.checkout.promoNoEligibleItems);
+                  return;
+                }
+                setAppliedPromo(normalizedCode);
+                setPromoMessage(t.checkout.promoApplied);
+              }}
             >
               {t.checkout.apply}
             </button>
           </div>
-          {promoMessage ? <p className="m-0 text-xs text-dark/60">{promoMessage}</p> : null}
+          <p className="m-0 font-(family-name:--font-poppins) text-[11px] text-dark/60">
+            {t.checkout.promoFirstOrderHint}
+          </p>
+          {promoMessage ? (
+            <p className="m-0 font-(family-name:--font-poppins) text-[11px] text-dark/60">
+              {promoMessage}
+            </p>
+          ) : null}
 
-          <dl className="m-0 flex flex-col gap-3 border-t border-black/15 pt-4">
+          <dl className="m-0 flex flex-col gap-2 border-t border-black/20 pt-3">
             {[
-              [t.checkout.subtotal, formatPrice(subtotal, currency)],
-              [t.checkout.discount, formatPrice(discount, currency)],
-              [t.checkout.shippingFee, formatPrice(shippingFee, currency)],
+              [
+                t.checkout.subtotal,
+                formatLocalizedPrice(subtotal, currency, locale, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              ],
+              [
+                t.checkout.discount,
+                formatLocalizedPrice(discount, currency, locale, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              ],
+              [
+                t.checkout.shippingFee,
+                formatLocalizedPrice(shippingFee, currency, locale, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              ],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between gap-4">
-                <dt className="text-base">{label}</dt>
-                <dd className="m-0 text-base">{value}</dd>
+                <dt className="font-(family-name:--font-poppins) text-[12px] text-black">
+                  {label}
+                </dt>
+                <dd className="m-0 font-(family-name:--font-poppins) text-[12px] text-black">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
           <div className="flex items-center justify-between gap-4 border-t border-black/15 pt-4">
-            <p className="m-0 text-2xl font-medium">{t.checkout.total}</p>
-            <p className="m-0 text-xl font-medium">{formatPrice(total, currency)}</p>
+            <p className="m-0 font-(family-name:--font-poppins) text-[16px] font-semibold text-black">
+              {t.checkout.total}
+            </p>
+            <p className="m-0 font-(family-name:--font-poppins) text-[16px] font-semibold text-black">
+              {formatLocalizedPrice(total, currency, locale, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </p>
           </div>
           <button
             type="submit"
             disabled={submitting || orderPlaced}
-            className="h-12 w-full cursor-pointer rounded-lg border-none bg-black text-sm text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-10 w-full cursor-pointer rounded-[3px] border-none bg-black font-(family-name:--font-poppins) text-[12px] text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? t.checkout.submitting : t.checkout.confirm}
           </button>
@@ -863,7 +949,7 @@ export default function CheckoutPage() {
 
 function Field({ error, children }: { error?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex min-w-0 flex-col gap-1">
       {children}
       {error ? <span className="text-xs text-error">{error}</span> : null}
     </label>

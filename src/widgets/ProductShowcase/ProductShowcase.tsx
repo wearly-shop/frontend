@@ -6,6 +6,7 @@ import StarRating from '@/widgets/StarRating/StarRating';
 import WishlistButton from '@/features/wishlist/ui/WishlistButton/WishlistButton';
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
+import { formatLocalizedPrice } from '@/features/catalog/lib/resolveVariantOffer';
 import { useCartDrawer } from '@/features/cart/context/CartDrawerContext';
 import { useTranslation } from '@/i18n/useTranslation';
 import { addToCart } from '@/store/slices/cartSlice';
@@ -19,6 +20,11 @@ interface ProductShowcaseProps {
     current: number;
     currency: string;
   };
+  promotion?: {
+    current: number;
+    compareAt: number;
+    badge: string;
+  };
   code: string;
   rating: number;
   sizes: {
@@ -31,6 +37,7 @@ interface ProductShowcaseProps {
     id: number;
     name: string;
     src: string;
+    hex: string;
     alt: string;
   }[];
   selectedColorId?: number;
@@ -65,6 +72,7 @@ export default function ProductShowcase({
   title,
   description,
   price,
+  promotion,
   code,
   rating,
   images,
@@ -78,7 +86,7 @@ export default function ProductShowcase({
   productId,
   variantId,
 }: ProductShowcaseProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const dispatch = useDispatch();
   const { openCart } = useCartDrawer();
 
@@ -152,7 +160,14 @@ export default function ProductShowcase({
 
   const activePreviewImage =
     previewImages[isNewImageSet ? 0 : activePreviewIndex] ?? previewImages[0];
-  const displayCurrency = price.currency === 'USD' ? '$' : price.currency;
+  const displayPrice = formatLocalizedPrice(
+    promotion?.current ?? price.current,
+    price.currency,
+    locale,
+  );
+  const compareAtPrice = promotion
+    ? formatLocalizedPrice(promotion.compareAt, price.currency, locale)
+    : null;
 
   const openImageModal = () => {
     setSelectedImageIndex(activePreviewIndex);
@@ -320,13 +335,23 @@ export default function ProductShowcase({
                 {title}
               </h1>
             </div>
-            <div
-              className="shrink-0 pt-1 text-right text-[20px] leading-[120%] font-light text-black whitespace-nowrap md:min-w-18 md:text-[24px]"
-              style={{ fontFamily: 'var(--second-family)' }}
-            >
-              {'\u00A0'}
-              {displayCurrency}
-              {price.current}
+            <div className="shrink-0 pt-1 text-right whitespace-nowrap">
+              {promotion?.badge ? (
+                <span className="mb-1 inline-flex rounded-full bg-[#fff1f0] px-2.5 py-1 text-xs font-semibold text-[#d83b48]">
+                  {promotion.badge}
+                </span>
+              ) : null}
+              <p
+                className={`m-0 text-[20px] leading-[120%] font-light md:min-w-18 md:text-[24px] ${
+                  promotion ? 'text-[#d83b48]' : 'text-black'
+                }`}
+                style={{ fontFamily: 'var(--second-family)' }}
+              >
+                {displayPrice}
+              </p>
+              {compareAtPrice ? (
+                <p className="m-0 text-sm text-black/45 line-through">{compareAtPrice}</p>
+              ) : null}
             </div>
           </div>
 
@@ -377,13 +402,26 @@ export default function ProductShowcase({
                       item.id === selectedColorId ? 'border-black' : 'border-transparent'
                     }`}
                   >
-                    <Image
-                      src={item.src}
-                      alt={item.alt}
-                      width={112}
-                      height={124}
-                      className="h-24 w-20 object-contain bg-[#f3f3f3] md:h-31 md:w-28"
-                    />
+                    {item.src ? (
+                      <Image
+                        src={item.src}
+                        alt={item.alt}
+                        width={112}
+                        height={124}
+                        className="h-24 w-20 object-contain bg-[#f3f3f3] md:h-31 md:w-28"
+                      />
+                    ) : (
+                      <span
+                        role="img"
+                        aria-label={item.alt}
+                        className="flex h-24 w-20 items-center justify-center bg-[#f3f3f3] md:h-31 md:w-28"
+                      >
+                        <span
+                          className="size-10 rounded-full border border-black/10"
+                          style={{ backgroundColor: item.hex }}
+                        />
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>

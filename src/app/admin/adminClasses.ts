@@ -46,3 +46,14 @@ export const adminTh = 'px-4 py-3 font-medium text-dark/55 md:px-5';
 export const adminTd = 'border-t border-dark/10 px-4 py-3 align-middle md:px-5';
 
 export const adminMessage = 'm-0 px-4 py-3 text-sm md:px-5';
+
+const adminButtonBase =
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg text-sm no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-60';
+
+export const adminButton = `${adminButtonBase} h-11 border-0 bg-black px-8 text-white hover:bg-neutral-800`;
+
+export const adminButtonSecondary = `${adminButtonBase} h-11 border border-neutral-300 bg-white px-5 text-black hover:border-black`;
+
+export const adminButtonDanger = `${adminButtonBase} h-11 border-0 bg-[#fff1f0] px-5 text-[#ef4444] hover:bg-[#ffe4e2]`;
+
+export const adminButtonCompact = `${adminButtonBase} h-9 border border-neutral-300 bg-white px-4 text-black hover:border-black`;

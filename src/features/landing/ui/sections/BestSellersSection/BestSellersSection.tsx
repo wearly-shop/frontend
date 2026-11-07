@@ -42,6 +42,8 @@ export default function BestSellersSection() {
                 image={product.image}
                 title={product.title}
                 price={product.price}
+                compareAt={product.compareAt}
+                badge={product.badge}
                 addToCartLine={product.cartLine ?? null}
                 relaxed
               />

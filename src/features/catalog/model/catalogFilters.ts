@@ -1,9 +1,4 @@
-export type CatalogSortOption =
-  | 'featured'
-  | 'price_asc'
-  | 'price_desc'
-  | 'newest'
-  | 'bestsellers';
+export type CatalogSortOption = 'featured' | 'price_asc' | 'price_desc' | 'newest' | 'bestsellers';
 
 export type CatalogGenderFilter = 'men' | 'women';
 export type CatalogGroupFilter = 'clothing' | 'accessories' | 'fragrances';
@@ -17,6 +12,8 @@ export type CatalogListingFilters = {
   brand?: string[];
   color?: string[];
   size?: string[];
+  minPrice?: number;
+  maxPrice?: number;
   sort?: CatalogSortOption;
 };
 
@@ -37,6 +34,12 @@ export const CATALOG_GROUP_FILTERS: CatalogGroupFilter[] = [
 
 export function isCatalogSortOption(value: string | null | undefined): value is CatalogSortOption {
   return Boolean(value && CATALOG_SORT_OPTIONS.includes(value as CatalogSortOption));
+}
+
+export function parsePriceParam(value: string | null | undefined): number | undefined {
+  if (!value?.trim()) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 export function parseCsvParam(value: string | null | undefined): string[] {
