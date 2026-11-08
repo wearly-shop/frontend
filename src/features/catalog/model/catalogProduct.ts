@@ -5,6 +5,14 @@ import type {
 import type { ProductColorOption } from '@/entities/product/model/types';
 import type { CartItem, ProductVariantGender } from '@/store/types';
 
+/** Color and size of one purchasable variant, kept together so filters can match the same variant. */
+export type CatalogVariantOption = {
+  colorId?: number;
+  colorName?: string;
+  sizeId?: number;
+  sizeName?: string;
+};
+
 export type CatalogProduct = {
   id: string;
   title: string;
@@ -30,6 +38,7 @@ export type CatalogProduct = {
   subcategoryId?: number;
   colorIds?: number[];
   sizeIds?: number[];
+  variantOptions?: CatalogVariantOption[];
   priceValue?: number;
   compareAt?: string;
   badge?: string;
