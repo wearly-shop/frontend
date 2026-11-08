@@ -22,6 +22,7 @@ type LandingProductCardProps = {
   ctaLabel?: string;
   addToCartLine?: Omit<CartItem, 'quantity'> | null;
   relaxed?: boolean;
+  className?: string;
 };
 
 export default function LandingProductCard({
@@ -36,6 +37,7 @@ export default function LandingProductCard({
   ctaLabel,
   addToCartLine,
   relaxed = false,
+  className = '',
 }: LandingProductCardProps) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -52,7 +54,7 @@ export default function LandingProductCard({
 
   return (
     <article
-      className={`group flex w-full flex-col ${relaxed ? 'gap-6 md:gap-8' : 'gap-2.5 md:gap-3'}`}
+      className={`group flex h-full w-full flex-col ${relaxed ? 'gap-6 md:gap-8' : 'gap-2.5 md:gap-3'} ${className}`}
     >
       <div className="relative aspect-square w-full overflow-hidden bg-white shadow-[0_10px_28px_rgb(19_17_24/12%)]">
         <Link href={href} className="absolute inset-0 p-2.5 md:p-3.5">
@@ -98,7 +100,7 @@ export default function LandingProductCard({
         )}
       </div>
 
-      <div className={`flex flex-col ${relaxed ? 'gap-5 md:gap-6' : 'gap-2 md:gap-2.5'}`}>
+      <div className={`flex flex-1 flex-col ${relaxed ? 'gap-5 md:gap-6' : 'gap-2 md:gap-2.5'}`}>
         <div className="flex items-start justify-between gap-2">
           <Link href={href} className="min-w-0 no-underline hover:underline">
             <h3 className="m-0 font-(family-name:--font-unbounded) text-xs font-medium break-words text-dark md:text-sm">
@@ -118,7 +120,7 @@ export default function LandingProductCard({
         </div>
         <Link
           href={href}
-          className="inline-flex min-h-8 w-fit max-w-full items-center justify-center whitespace-nowrap rounded-[8px] border border-black bg-transparent px-3 py-2 font-(family-name:--font-unbounded) text-[11px] font-normal text-dark no-underline transition-colors hover:bg-black hover:text-white sm:text-xs md:min-h-9 md:px-4 md:text-sm"
+          className="mt-auto inline-flex min-h-8 w-fit max-w-full items-center justify-center whitespace-nowrap rounded-[8px] border border-black bg-transparent px-3 py-2 font-(family-name:--font-unbounded) text-[11px] font-normal text-dark no-underline transition-colors hover:bg-black hover:text-white sm:text-xs md:min-h-9 md:px-4 md:text-sm"
         >
           {ctaLabel ?? t.landing.showMore}
         </Link>

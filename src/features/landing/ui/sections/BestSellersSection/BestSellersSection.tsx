@@ -8,7 +8,7 @@ import { useTranslation } from '@/i18n/useTranslation';
 import LandingProductCard from '../LandingProductCard/LandingProductCard';
 import { landingSection } from '../landingSectionClasses';
 
-const BESTSELLERS_LIMIT = 3;
+const BESTSELLERS_LIMIT = 4;
 
 export default function BestSellersSection() {
   const { t } = useTranslation();
@@ -34,7 +34,7 @@ export default function BestSellersSection() {
           <p className="py-10 text-center text-dark/60">{t.catalog.empty}</p>
         ) : (
           <div className={landingSection.productGrid}>
-            {visibleProducts.map((product) => (
+            {visibleProducts.map((product, index) => (
               <LandingProductCard
                 key={product.id}
                 id={product.id}
@@ -46,6 +46,7 @@ export default function BestSellersSection() {
                 badge={product.badge}
                 addToCartLine={product.cartLine ?? null}
                 relaxed
+                className={index === 3 ? 'md:hidden' : ''}
               />
             ))}
           </div>

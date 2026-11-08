@@ -106,7 +106,7 @@ export default function Footer() {
   return (
     <footer className="bg-[#111111] py-8 pb-[max(2rem,env(safe-area-inset-bottom))] font-(family-name:--font-pt-sans-caption) text-white md:py-10">
       <div className="layout-container mx-auto box-border w-full max-w-[1440px]">
-        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-x-16">
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-16">
           <div className="flex w-full min-w-0 max-w-[420px] flex-col gap-8">
             <Link href="/" className="inline-flex max-w-full" aria-label="WEARLY — home">
               <BrandLogo size="footer" />
@@ -118,48 +118,50 @@ export default function Footer() {
               </h2>
               <NewsletterForm />
             </div>
-
-            <p className="m-0 text-sm leading-normal text-white/80">{t.footer.copyright}</p>
           </div>
 
-          <div className="w-full min-w-0 lg:justify-self-end">
-            <nav aria-label="Footer">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-8">
-                {footerColumns.map((column) => (
-                  <div key={column.title} className="flex min-w-0 flex-col gap-3">
-                    <h2 className="m-0 font-(family-name:--font-unbounded) text-sm leading-tight font-medium text-white">
-                      {column.title}
-                    </h2>
-                    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                      {column.links.map((link) => (
-                        <li key={link.label}>
-                          <FooterLink
-                            href={link.href}
-                            className={
-                              link.icon
-                                ? `${linkClass} inline-flex items-center gap-2`
-                                : `${linkClass} break-words`
-                            }
-                          >
-                            {link.icon ? (
-                              <>
-                                <Image src={link.icon} alt="" width={16} height={16} aria-hidden />
-                                <span>{link.label}</span>
-                              </>
-                            ) : (
-                              link.label
-                            )}
-                          </FooterLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </nav>
+          <nav
+            aria-label="Footer"
+            className="w-full min-w-0 border-b border-white pb-4 lg:justify-self-end"
+          >
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-8">
+              {footerColumns.map((column) => (
+                <div key={column.title} className="flex min-w-0 flex-col gap-3">
+                  <h2 className="m-0 font-(family-name:--font-unbounded) text-sm leading-tight font-medium text-white">
+                    {column.title}
+                  </h2>
+                  <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                    {column.links.map((link) => (
+                      <li key={link.label}>
+                        <FooterLink
+                          href={link.href}
+                          className={
+                            link.icon
+                              ? `${linkClass} inline-flex items-center gap-2`
+                              : `${linkClass} break-words`
+                          }
+                        >
+                          {link.icon ? (
+                            <>
+                              <Image src={link.icon} alt="" width={16} height={16} aria-hidden />
+                              <span>{link.label}</span>
+                            </>
+                          ) : (
+                            link.label
+                          )}
+                        </FooterLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </nav>
+        </div>
 
-            <div className="mt-5 border-t border-white pt-4 lg:mt-[58px]">{paymentIcons}</div>
-          </div>
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 pr-14 md:pr-16 lg:pr-4">
+          <p className="m-0 text-sm leading-normal text-white/80">{t.footer.copyright}</p>
+          {paymentIcons}
         </div>
       </div>
     </footer>
