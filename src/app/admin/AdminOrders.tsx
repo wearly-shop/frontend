@@ -67,6 +67,11 @@ function customerPhone(order: AdminOrder) {
   return order.customer_phone || order.phone || order.user?.phone || '—';
 }
 
+function orderQuantity(order: AdminOrder) {
+  if (!Array.isArray(order.items)) return '—';
+  return order.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+}
+
 export default function AdminOrders() {
   const { t, locale } = useTranslation();
   const orders = useGetAdminOrdersQuery();
@@ -84,6 +89,7 @@ export default function AdminOrders() {
     customer: t.admin.customer,
     phone: t.admin.phone,
     status: t.admin.status,
+    quantity: t.admin.quantity,
     orderTotal: t.admin.orderTotal,
   };
 
@@ -172,6 +178,7 @@ export default function AdminOrders() {
                           ))}
                         </select>
                       </td>
+                      <td className="px-5 py-4">{orderQuantity(order)}</td>
                       <td className="px-5 py-4 font-semibold">{amount}</td>
                       <td className="px-5 py-4">
                         <button
@@ -297,7 +304,12 @@ function AdminOrderDetails({ id, onClose }: { id: number; onClose: () => void })
                         <td className="px-4 py-3">{item.product_name}</td>
                         <td className="px-4 py-3">{item.quantity}</td>
                         <td className="px-4 py-3">
-                          {item.line_total} {order.currency_code}
+                          {formatLocalizedPrice(
+                            Number(item.line_total) || 0,
+                            order.currency_code || 'USD',
+                            locale,
+                            { maximumFractionDigits: 2 },
+                          )}
                         </td>
                       </tr>
                     ))}

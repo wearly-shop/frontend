@@ -464,6 +464,10 @@ const en = {
   },
   salesPage: {
     title: 'Sales',
+    bannerTitle: 'Find Your Perfect Style for Less',
+    bannerDescription:
+      'Your favorite styles, now at irresistible prices. Discover amazing deals on timeless essentials, must-have trends, and everyday favorites. Don’t miss out — shop your favorites before they’re gone.',
+    bannerImageAlt: 'Sales banner',
     empty: 'There are no discounts right now.',
     loadError: 'Could not load discounts. Please try again.',
     notFound: 'This discount is not available.',
@@ -749,6 +753,7 @@ const en = {
     orderNumber: 'Order number',
     datePlaced: 'Date placed',
     totalAmount: 'Total Amount',
+    quantity: 'Quantity',
     status: 'Status',
     productCode: 'Product code: {code}',
     delivering: 'Delivering',

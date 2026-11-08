@@ -7,6 +7,7 @@ const BANNER_HEADER_PATHS = [
   '/catalog/accessories',
   '/catalog/fragrances',
   '/catalog/shoes',
+  '/sales',
 ] as const;
 
 export function hasBannerHeader(pathname: string) {

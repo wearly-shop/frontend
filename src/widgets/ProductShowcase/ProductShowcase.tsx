@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import StarRating from '@/widgets/StarRating/StarRating';
+// import StarRating from '@/widgets/StarRating/StarRating';
 import WishlistButton from '@/features/wishlist/ui/WishlistButton/WishlistButton';
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
@@ -26,7 +26,7 @@ interface ProductShowcaseProps {
     badge: string;
   };
   code: string;
-  rating: number;
+  rating?: number;
   sizes: {
     id: number;
     name: string;
@@ -74,7 +74,6 @@ export default function ProductShowcase({
   price,
   promotion,
   code,
-  rating,
   images,
   sizes,
   selectedSizeId,
@@ -368,9 +367,9 @@ export default function ProductShowcase({
             {code}
           </p>
 
-          <div className="mb-5">
+          {/* <div className="mb-5">
             <StarRating count={rating} />
-          </div>
+          </div> */}
 
           <div className="mb-3 flex flex-wrap gap-2">
             {sizes.map((item) => (

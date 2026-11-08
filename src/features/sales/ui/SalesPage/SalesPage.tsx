@@ -3,10 +3,13 @@
 import Link from 'next/link';
 
 import LandingProductCard from '@/features/landing/ui/sections/LandingProductCard/LandingProductCard';
-import { catalogGrid } from '@/features/catalog/ui/catalogClasses';
+import CatalogBreadcrumbs from '@/features/catalog/ui/CatalogBreadcrumbs/CatalogBreadcrumbs';
+import { catalogGrid, catalogPage, catalogSection } from '@/features/catalog/ui/catalogClasses';
 import { useSaleProducts, type SaleProduct } from '@/features/sales/lib/useSaleProducts';
 import { useTranslation } from '@/i18n/useTranslation';
 import { useGetDiscountByIdQuery } from '@/store/endpoints/discountsEndpoints';
+
+const SALES_BANNER_SRC = '/images/sales/Rectangle%2019267.png';
 
 function SaleCard({ item, href }: { item: SaleProduct; href: string }) {
   const { t } = useTranslation();
@@ -31,25 +34,49 @@ export default function SalesPage() {
   const { items, isLoading, isError } = useSaleProducts();
 
   return (
-    <section className="py-10 pb-20">
-      <h1 className="m-0 font-(family-name:--font-unbounded) text-[32px] font-semibold text-dark">
-        {t.salesPage.title}
-      </h1>
-
-      {isLoading ? (
-        <p className="mt-10 text-base text-dark/60">{t.common.loading}</p>
-      ) : isError ? (
-        <p className="mt-10 text-base text-dark/60">{t.salesPage.loadError}</p>
-      ) : items.length === 0 ? (
-        <p className="mt-10 text-base text-dark/60">{t.salesPage.empty}</p>
-      ) : (
-        <div className={`mt-10 ${catalogGrid.root}`}>
-          {items.map((item) => (
-            <SaleCard key={item.discount.id} item={item} href={item.href} />
-          ))}
+    <div className="mb-12 md:mb-20">
+      <section
+        className={catalogSection.banner}
+        style={{ backgroundImage: `url("${SALES_BANNER_SRC}")` }}
+        aria-label={t.salesPage.bannerImageAlt}
+      >
+        <div className={catalogSection.bannerContent}>
+          <div className="flex w-full max-w-[600px] flex-col">
+            <h1 className={`${catalogSection.bannerTitle} whitespace-pre-line`}>{t.salesPage.bannerTitle}</h1>
+            <p className={catalogSection.bannerDescription}>{t.salesPage.bannerDescription}</p>
+            <Link href="#sales-products" className="btn-primary">
+              {t.landing.shopNow}
+            </Link>
+          </div>
         </div>
-      )}
-    </section>
+      </section>
+
+      <div className={catalogPage.breadcrumbs}>
+        <CatalogBreadcrumbs
+          items={[
+            { href: '/', label: t.common.home },
+            { href: '/sales', label: t.salesPage.title },
+            { label: t.catalog.breadcrumbAll, current: true },
+          ]}
+        />
+      </div>
+
+      <div id="sales-products" className={catalogPage.content}>
+        {isLoading ? (
+          <p className="py-16 text-center text-dark/60">{t.common.loading}</p>
+        ) : isError ? (
+          <p className="py-16 text-center text-dark/60">{t.salesPage.loadError}</p>
+        ) : items.length === 0 ? (
+          <p className="py-16 text-center text-dark/60">{t.salesPage.empty}</p>
+        ) : (
+          <div className={catalogGrid.root}>
+            {items.map((item) => (
+              <SaleCard key={item.discount.id} item={item} href={item.href} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

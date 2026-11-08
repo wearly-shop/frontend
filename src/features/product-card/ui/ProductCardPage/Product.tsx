@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProductShowcase from '@/widgets/ProductShowcase/ProductShowcase';
-import ProductReviews from '@/widgets/ProductReviews/ProductReviews';
+// import ProductReviews from '@/widgets/ProductReviews/ProductReviews';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 
@@ -641,6 +641,7 @@ export default function Product() {
         }}
         promotion={promotion}
         code={selectedVariant?.sku || String(product.id)}
+        // rating={5}
         sizes={sizeOptions}
         selectedSizeId={selectedVariant ? Number(selectedVariant.size) : undefined}
         onSelectSize={handleSelectSize}
@@ -658,7 +659,7 @@ export default function Product() {
         }}
       />
 
-      <ProductReviews />
+      {/* <ProductReviews /> */}
 
       {relatedProducts.length > 0 ? (
         <div className="mb-16">

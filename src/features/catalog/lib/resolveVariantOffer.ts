@@ -35,7 +35,7 @@ function offerForVariant(
   if (fromCurrency) {
     return {
       amount: parseMoneyAmount(fromCurrency.amount) as number,
-      currency: fromCurrency.currency_code || 'USD',
+      currency: normalizeCurrencyCode(fromCurrency.currency_code || 'USD'),
     };
   }
 
@@ -144,11 +144,13 @@ export function formatLocalizedPrice(
   options: Intl.NumberFormatOptions = {},
 ): string {
   const normalizedCurrency = normalizeCurrencyCode(currency);
+  const keepFractions =
+    options.maximumFractionDigits != null || options.minimumFractionDigits != null;
   const numberOptions: Intl.NumberFormatOptions = {
     maximumFractionDigits: 0,
     ...options,
   };
-  if (normalizedCurrency === 'UAH' && locale === 'uk') {
+  if (normalizedCurrency === 'UAH' && locale === 'uk' && !keepFractions) {
     numberOptions.minimumFractionDigits = 0;
     numberOptions.maximumFractionDigits = 0;
   }

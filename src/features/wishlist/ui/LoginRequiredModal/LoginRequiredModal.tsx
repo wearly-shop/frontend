@@ -43,7 +43,7 @@ export default function LoginRequiredModal({
 
   return (
     <div
-      className="fixed inset-0 z-120 flex items-end justify-center bg-black/45 p-0 max-md:items-end sm:items-center sm:p-4"
+      className="fixed inset-0 z-120 flex items-center justify-center bg-black/45 p-4"
       role="presentation"
       onClick={onClose}
     >
@@ -51,7 +51,7 @@ export default function LoginRequiredModal({
         role="dialog"
         aria-modal
         aria-labelledby="login-required-title"
-        className="relative max-h-[90dvh] w-full max-w-[560px] overflow-y-auto rounded-t-2xl bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl max-md:w-full sm:rounded-lg sm:p-8"
+        className="relative max-h-[90dvh] w-full max-w-[520px] overflow-y-auto rounded-2xl bg-white px-4 py-5 shadow-xl sm:px-6 sm:py-8"
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -74,17 +74,17 @@ export default function LoginRequiredModal({
           {t.wishlist.loginRequiredText}
         </p>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex w-full flex-col gap-3">
           <button
             type="button"
-            className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-[10px] border border-black bg-black px-4 text-sm font-medium tracking-wide text-white uppercase transition-opacity hover:opacity-90"
+            className="flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border border-black bg-black px-4 text-sm font-medium tracking-wide text-white uppercase transition-opacity hover:opacity-90"
             onClick={onLogin}
           >
             {t.wishlist.loginButton}
           </button>
           <button
             type="button"
-            className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-[10px] border border-black bg-white px-4 text-sm font-medium tracking-wide text-black uppercase transition-colors hover:bg-black/5"
+            className="flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border border-black bg-white px-4 text-sm font-medium tracking-wide text-black uppercase transition-colors hover:bg-black/5"
             onClick={onRegister}
           >
             {t.wishlist.registerButton}

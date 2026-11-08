@@ -68,6 +68,9 @@ function OrderProductRow({
           {formatMessage(t.orders.productCode, { code: item.sku })}
         </p>
         <p className="m-0 text-sm text-dark">{item.size}</p>
+        <p className="m-0 text-sm text-dark">
+          {t.orders.quantity}: {item.quantity}
+        </p>
       </div>
       <p className="m-0 shrink-0 text-sm font-medium text-dark">
         {formatMoney(item.line_total, currency, locale)}
@@ -97,29 +100,35 @@ function OrderCard({
 
   return (
     <article className="rounded-xl border border-neutral-200">
-      <div className="flex flex-col gap-4 px-4 py-4 md:flex-row md:items-center md:px-5">
-        <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <div>
-            <p className="m-0 text-xs text-dark/50">{t.orders.orderNumber}</p>
-            <p className="m-0 mt-1 text-sm font-medium text-dark">{order.id}</p>
+      <div className="flex flex-col gap-4 px-4 py-4 md:px-5 lg:landscape:flex-row lg:landscape:items-center">
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 lg:landscape:grid-cols-5">
+          <div className="min-w-0">
+            <p className="m-0 text-xs break-words text-dark/50">{t.orders.orderNumber}</p>
+            <p className="m-0 mt-1 text-sm font-medium break-words text-dark">{order.id}</p>
           </div>
-          <div>
-            <p className="m-0 text-xs text-dark/50">{t.orders.datePlaced}</p>
-            <p className="m-0 mt-1 text-sm font-medium text-dark">
+          <div className="min-w-0">
+            <p className="m-0 text-xs break-words text-dark/50">{t.orders.datePlaced}</p>
+            <p className="m-0 mt-1 text-sm font-medium break-words text-dark">
               {formatOrderDate(order.created_at)}
             </p>
           </div>
-          <div>
-            <p className="m-0 text-xs text-dark/50">{t.orders.totalAmount}</p>
-            <p className="m-0 mt-1 text-sm font-medium text-dark">
+          <div className="min-w-0">
+            <p className="m-0 text-xs break-words text-dark/50">{t.orders.quantity}</p>
+            <p className="m-0 mt-1 text-sm font-medium break-words text-dark">
+              {order.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="m-0 text-xs break-words text-dark/50">{t.orders.totalAmount}</p>
+            <p className="m-0 mt-1 text-sm font-medium break-words text-dark">
               {formatMoney(order.total_amount, order.currency_code, locale)}
             </p>
           </div>
-          <div>
-            <p className="m-0 text-xs text-dark/50">{t.orders.status}</p>
+          <div className="min-w-0">
+            <p className="m-0 text-xs break-words text-dark/50">{t.orders.status}</p>
             <p className="m-0 mt-1">
               <span
-                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass[order.status] ?? 'border-neutral-200 bg-neutral-50 text-dark'}`}
+                className={`inline-flex max-w-full rounded-full border px-2.5 py-1 text-center text-xs font-semibold whitespace-normal ${statusClass[order.status] ?? 'border-neutral-200 bg-neutral-50 text-dark'}`}
               >
                 {statusLabel[order.status] ?? order.status}
               </span>
@@ -130,7 +139,7 @@ function OrderCard({
           type="button"
           aria-expanded={isExpanded}
           aria-controls={`order-items-${order.id}`}
-          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border-none bg-black px-4 text-sm text-white"
+          className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-none bg-black px-4 text-sm text-white lg:landscape:w-auto lg:landscape:shrink-0"
           onClick={() => setIsExpanded((expanded) => !expanded)}
         >
           {t.orders.viewOrder}

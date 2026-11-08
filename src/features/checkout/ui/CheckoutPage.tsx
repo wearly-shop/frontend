@@ -20,7 +20,10 @@ import {
   localizeNovaPoshta,
   localizeWarehouseKind,
 } from '@/features/checkout/lib/novaPoshtaText';
-import { formatLocalizedPrice } from '@/features/catalog/lib/resolveVariantOffer';
+import {
+  formatLocalizedPrice,
+  normalizeCurrencyCode,
+} from '@/features/catalog/lib/resolveVariantOffer';
 import { getCartLinePrice } from '@/features/sales/lib/cartDiscounts';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
@@ -152,7 +155,9 @@ export default function CheckoutPage() {
   const cartItems = items.filter(
     (item) => typeof item.price === 'number' && typeof item.title === 'string',
   );
-  const currency = cartItems[0]?.currency ?? 'USD';
+  const currency = normalizeCurrencyCode(
+    cartItems[0]?.currency || (locale === 'uk' ? 'UAH' : 'USD'),
+  );
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const productDiscount = cartItems.reduce(
     (sum, item) => sum + (item.price - getCartLinePrice(item, discounts)) * item.quantity,
