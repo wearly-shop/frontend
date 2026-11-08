@@ -212,6 +212,12 @@ export function mapApiProductToCatalogCard({
     subcategoryId: product.subcategory,
     colorIds: productVariants.flatMap((variant) => (variant.color == null ? [] : [variant.color])),
     sizeIds: productVariants.flatMap((variant) => (variant.size == null ? [] : [variant.size])),
+    variantOptions: productVariants.map((variant) => ({
+      colorId: variant.color ?? undefined,
+      colorName: colorsById.get(Number(variant.color))?.name,
+      sizeId: variant.size ?? undefined,
+      sizeName: sizesById.get(Number(variant.size))?.name,
+    })),
     priceValue: displayPrice,
     genders: [...new Set(productVariants.map((variant) => variant.gender))],
     group: resolveProductGroup({

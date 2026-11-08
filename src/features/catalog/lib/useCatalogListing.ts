@@ -7,10 +7,12 @@ import {
   resolveProductCatalogCategory,
   type CatalogScope,
 } from '@/features/catalog/model/catalogCategory';
-import type {
-  CatalogListingFilters,
-  CatalogSortOption,
+import {
+  matchesVariantFilters,
+  type CatalogListingFilters,
+  type CatalogSortOption,
 } from '@/features/catalog/model/catalogFilters';
+import { buildCatalogFacets } from '@/features/catalog/model/catalogFacets';
 import type { CatalogProduct } from '@/features/catalog/model/catalogProduct';
 import { mapApiProductToCatalogCard } from '@/features/catalog/lib/mapApiProductToCatalogCard';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -165,7 +167,8 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     subcategoriesQuery.data,
   ]);
 
-  const facetData = useMemo(() => {
+  // Reference lists limited to what a shopper may see: active, not hidden, inside this category.
+  const visibleReference = useMemo(() => {
     const brands = (brandsQuery.data ?? []).filter((item) => {
       const active = 'is_active' in item ? (item as { is_active?: boolean }).is_active : true;
       const hidden = 'is_hidden' in item ? (item as { is_hidden?: boolean }).is_hidden : false;
@@ -191,21 +194,14 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
       return active !== false;
     });
 
-    const sizes = [...(sizesQuery.data ?? [])].sort((a, b) => a.sort_order - b.sort_order);
-
-    return { brands, subcategories, colors, sizes };
-  }, [
-    brandsQuery.data,
-    categoriesQuery.data,
-    subcategoriesQuery.data,
-    colorsQuery.data,
-    sizesQuery.data,
-    category,
-  ]);
+    return { brands, subcategories, colors };
+  }, [brandsQuery.data, categoriesQuery.data, subcategoriesQuery.data, colorsQuery.data, category]);
 
   const offersReady = offerQueries.every((query) => query.isSuccess);
 
-  const products = useMemo(() => {
+  // Every product of this category as a card. The shopper's own filters are deliberately NOT
+  // applied here: the filter panel is built from this list, so it only offers what the category has.
+  const scopeProducts = useMemo(() => {
     if (!offersReady) return [];
 
     // Безопасная фильтрация продуктов (проверяет наличие полей is_active / is_hidden)
@@ -230,9 +226,6 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     );
     const categoryIdBySlug = new Map(
       (categoriesQuery.data ?? []).map((item) => [item.slug, item.id]),
-    );
-    const categorySlugById = new Map(
-      (categoriesQuery.data ?? []).map((item) => [item.id, item.slug]),
     );
     const variants = variantsQuery.data ?? [];
     const images = imagesQuery.data ?? [];
@@ -280,6 +273,46 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         });
       });
 
+    return mapped;
+  }, [
+    offersReady,
+    productsQuery.data,
+    brandsQuery.data,
+    subcategoriesQuery.data,
+    categoriesQuery.data,
+    colorsQuery.data,
+    sizesQuery.data,
+    variantsQuery.data,
+    imagesQuery.data,
+    currenciesQuery.data,
+    discountsQuery.data,
+    category,
+    locale,
+  ]);
+
+  // What the filter panel offers for this category. Nothing here depends on the applied filters,
+  // so options never disappear while the shopper is picking them.
+  const facets = useMemo(
+    () => ({
+      subcategories: visibleReference.subcategories,
+      ...buildCatalogFacets({
+        products: scopeProducts,
+        brands: visibleReference.brands,
+        colors: visibleReference.colors,
+        sizes: sizesQuery.data ?? [],
+      }),
+    }),
+    [scopeProducts, visibleReference, sizesQuery.data],
+  );
+
+  const products = useMemo(() => {
+    const subcategoryById = new Map<number, Subcategory>(
+      (subcategoriesQuery.data ?? []).map((item) => [item.id, item]),
+    );
+    const categorySlugById = new Map(
+      (categoriesQuery.data ?? []).map((item) => [item.id, item.slug]),
+    );
+
     const brandFilters = new Set(filters.brand ?? []);
     const colorFilters = new Set(filters.color ?? []);
     const sizeFilters = new Set(filters.size ?? []);
@@ -287,7 +320,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     const genderFilters = new Set(filters.gender ?? []);
     const groupFilters = new Set(filters.group ?? []);
 
-    const filtered = mapped.filter((product) => {
+    const filtered = scopeProducts.filter((product) => {
       if (filters.q) {
         const needle = filters.q.toLowerCase();
         const haystack = [product.title, product.description, product.brandName]
@@ -348,22 +381,8 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         if (!brandKey || !brandFilters.has(brandKey)) return false;
       }
 
-      if (colorFilters.size > 0) {
-        const ids = (product.colorIds ?? []).map(String);
-        const names = (product.colors ?? []).map((color) => color.name.toLowerCase());
-        const hit = [...colorFilters].some(
-          (value) => ids.includes(value) || names.includes(value.toLowerCase()),
-        );
-        if (!hit) return false;
-      }
-
-      if (sizeFilters.size > 0) {
-        const ids = (product.sizeIds ?? []).map(String);
-        const names = (product.sizes ?? []).map((size) => size.toLowerCase());
-        const hit = [...sizeFilters].some(
-          (value) => ids.includes(value) || names.includes(value.toLowerCase()),
-        );
-        if (!hit) return false;
+      if (!matchesVariantFilters(product.variantOptions, colorFilters, sizeFilters)) {
+        return false;
       }
 
       return true;
@@ -371,19 +390,9 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
 
     return sortProducts(filtered, filters.sort);
   }, [
-    offersReady,
-    productsQuery.data,
-    brandsQuery.data,
+    scopeProducts,
     subcategoriesQuery.data,
     categoriesQuery.data,
-    colorsQuery.data,
-    sizesQuery.data,
-    variantsQuery.data,
-    imagesQuery.data,
-    currenciesQuery.data,
-    discountsQuery.data,
-    category,
-    locale,
     filters.q,
     filters.subcategory,
     filters.type,
@@ -399,7 +408,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
 
   return {
     products,
-    facets: facetData,
+    facets,
     isLoading,
     isError,
     isFetching: productsQuery.isFetching,

@@ -89,6 +89,7 @@ const en = {
       brand: 'Brand',
       color: 'Color',
       size: 'Size',
+      volume: 'Volume',
     },
     genderOptions: {
       men: 'Men',

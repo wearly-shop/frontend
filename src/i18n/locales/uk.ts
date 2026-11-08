@@ -91,6 +91,7 @@ const uk: Dictionary = {
       brand: 'Бренд',
       color: 'Колір',
       size: 'Розмір',
+      volume: 'Об’єм',
     },
     genderOptions: {
       men: 'Чоловікам',
