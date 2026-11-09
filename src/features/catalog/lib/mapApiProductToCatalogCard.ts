@@ -1,9 +1,9 @@
 import type { Locale } from '@/i18n/config';
 import {
-  resolveProductGroup,
+  groupsOfCategory,
   type CatalogListingSlug,
 } from '@/features/catalog/model/catalogCategory';
-import type { CatalogProduct } from '@/features/catalog/model/catalogProduct';
+import type { CatalogColorView, CatalogProduct } from '@/features/catalog/model/catalogProduct';
 import { buildProductHref } from '@/features/catalog/lib/buildProductHref';
 import { discountBadge, isDiscountCurrent, salePrice } from '@/features/sales/lib/saleOffer';
 import { toImageUrl } from '@/store/api/mappers/products.mapper';
@@ -48,7 +48,6 @@ type MapApiProductArgs = {
   images: ProductImageRecord[];
   currencies: CurrencyAmount[];
   discounts: Discount[];
-  categoryIdBySlug: Map<string, number>;
 };
 
 function getLocalizedProductName(product: ApiProduct, locale: Locale): string {
@@ -67,26 +66,28 @@ function getLocalizedProductDescription(product: ApiProduct, locale: Locale): st
   return product.description_uk || product.description_en || product.description || '';
 }
 
-export function mapApiProductToCatalogCard({
-  product,
-  category,
-  locale,
-  brandById,
-  subcategoryById,
-  variants,
-  colorsById,
-  sizesById,
-  images,
-  currencies,
-  discounts,
-  categoryIdBySlug,
-}: MapApiProductArgs): CatalogProduct {
+/**
+ * Builds the card out of exactly the variants given, so the photo, price, stock and the variant
+ * the "+" button adds all describe the same thing (e.g. only the red ones).
+ */
+function buildCard(
+  {
+    product,
+    category,
+    locale,
+    brandById,
+    subcategoryById,
+    colorsById,
+    sizesById,
+    images,
+    currencies,
+    discounts,
+  }: MapApiProductArgs,
+  productVariants: ProductVariant[],
+): CatalogProduct {
   const productId = Number(product.id);
   const localizedName = getLocalizedProductName(product, locale);
   const localizedDescription = getLocalizedProductDescription(product, locale);
-  const productVariants = variants.filter(
-    (variant) => Number(variant.product) === productId && variant.is_active !== false,
-  );
   const variantIds = new Set(productVariants.map((variant) => Number(variant.id)));
 
   const productImages = images.filter((image) => variantIds.has(Number(image.product_variant)));
@@ -220,12 +221,7 @@ export function mapApiProductToCatalogCard({
     })),
     priceValue: displayPrice,
     genders: [...new Set(productVariants.map((variant) => variant.gender))],
-    group: resolveProductGroup({
-      subcategorySlug: subcategory?.slug,
-      subcategoryName: subcategory?.name,
-      subcategoryCategoryId: subcategory?.category,
-      categoryIdBySlug,
-    }),
+    groups: groupsOfCategory(category),
     stockTotal: productVariants.reduce((sum, variant) => sum + variant.stock, 0),
     cartLine: cartOffer
       ? {
@@ -235,12 +231,50 @@ export function mapApiProductToCatalogCard({
           title: localizedName,
           price: cartOffer.price,
           currency: cartOffer.currency,
-          imageSrc: image.src,
-          imageAlt: image.alt,
+          imageSrc: displayImage.src,
+          imageAlt: displayImage.alt,
           sku: cartOffer.sku,
           color: cartOffer.color,
           size: cartOffer.size,
         }
       : undefined,
   };
+}
+
+export function mapApiProductToCatalogCard(args: MapApiProductArgs): CatalogProduct {
+  const productId = Number(args.product.id);
+  const productVariants = args.variants.filter(
+    (variant) => Number(variant.product) === productId && variant.is_active !== false,
+  );
+  const card = buildCard(args, productVariants);
+
+  // One view per color so a color filter can show that color's photo, price and link
+  // instead of whichever variant the card picked as the default.
+  const colorIds = [
+    ...new Set(
+      productVariants.flatMap((variant) => (variant.color == null ? [] : [Number(variant.color)])),
+    ),
+  ];
+  if (colorIds.length === 0) return card;
+
+  const colorViews: Record<number, CatalogColorView> = {};
+  for (const colorId of colorIds) {
+    const view = buildCard(
+      args,
+      productVariants.filter((variant) => Number(variant.color) === colorId),
+    );
+    colorViews[colorId] = {
+      image: view.image,
+      price: view.price,
+      compareAt: view.compareAt,
+      badge: view.badge,
+      priceValue: view.priceValue,
+      inStock: view.inStock,
+      stockTotal: view.stockTotal,
+      cartLine: view.cartLine,
+      href: `${view.href}?color=${colorId}`,
+    };
+  }
+
+  return { ...card, colorViews };
 }

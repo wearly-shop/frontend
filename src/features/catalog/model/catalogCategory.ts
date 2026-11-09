@@ -1,10 +1,29 @@
 export const CATALOG_CATEGORY_SLUGS = ['men', 'women', 'accessories'] as const;
-export const CATALOG_LISTING_SLUGS = ['men', 'women', 'accessories', 'fragrances', 'shoes'] as const;
+export const CATALOG_LISTING_SLUGS = [
+  'men',
+  'women',
+  'accessories',
+  'fragrances',
+  'shoes',
+] as const;
 
 export type CatalogCategory = (typeof CATALOG_CATEGORY_SLUGS)[number];
 export type CatalogListingSlug = (typeof CATALOG_LISTING_SLUGS)[number];
 export type CatalogScope = CatalogListingSlug | 'all';
-export type CatalogProductGroup = 'clothing' | 'accessories' | 'fragrances';
+
+/**
+ * Sections the full catalog can be narrowed to, in the order the filter lists them.
+ * "clothing" is the clothes of both men and women, so it never includes shoes.
+ */
+export const CATALOG_GROUPS = [
+  'men',
+  'women',
+  'clothing',
+  'shoes',
+  'accessories',
+  'fragrances',
+] as const;
+export type CatalogProductGroup = (typeof CATALOG_GROUPS)[number];
 
 export function isCatalogCategory(value: string): value is CatalogCategory {
   return CATALOG_CATEGORY_SLUGS.includes(value as CatalogCategory);
@@ -18,13 +37,18 @@ export function isCatalogScope(value: string): value is CatalogScope {
   return value === 'all' || isCatalogListingSlug(value);
 }
 
-export function isFragranceSubcategory(subcategory?: { slug?: string; name?: string } | string) {
-  const value =
-    typeof subcategory === 'string'
-      ? subcategory
-      : `${subcategory?.slug ?? ''} ${subcategory?.name ?? ''}`;
+function subcategoryLabel(subcategory?: { slug?: string; name?: string } | string) {
+  return typeof subcategory === 'string'
+    ? subcategory
+    : `${subcategory?.slug ?? ''} ${subcategory?.name ?? ''}`;
+}
 
-  return /fragran|perfume|parfum/i.test(value);
+export function isFragranceSubcategory(subcategory?: { slug?: string; name?: string } | string) {
+  return /fragran|perfume|parfum/i.test(subcategoryLabel(subcategory));
+}
+
+export function isShoeSubcategory(subcategory?: { slug?: string; name?: string } | string) {
+  return /shoe|sneaker|boot|footwear/i.test(subcategoryLabel(subcategory));
 }
 
 export function resolveProductCatalogCategory(args: {
@@ -57,7 +81,12 @@ export function resolveProductCatalogCategory(args: {
     return 'fragrances';
   }
 
-  if (parentSlug === 'shoes') return 'shoes';
+  if (
+    parentSlug === 'shoes' ||
+    isShoeSubcategory({ slug: subcategorySlug, name: subcategoryName })
+  ) {
+    return 'shoes';
+  }
 
   if (parentSlug === 'accessories' || /accessor/i.test(subcategoryLabel)) {
     return 'accessories';
@@ -80,25 +109,20 @@ export function resolveProductCatalogCategory(args: {
   return 'women';
 }
 
-export function resolveProductGroup(args: {
-  subcategorySlug?: string;
-  subcategoryName?: string;
-  subcategoryCategoryId?: number;
-  categoryIdBySlug: Map<string, number>;
-}): CatalogProductGroup {
-  const { subcategorySlug, subcategoryName, subcategoryCategoryId, categoryIdBySlug } = args;
-
-  if (isFragranceSubcategory({ slug: subcategorySlug, name: subcategoryName })) {
-    return 'fragrances';
+/** Every group a product belongs to: a men's T-shirt is in "men" and also in "clothing". */
+export function groupsOfCategory(category: CatalogListingSlug | undefined): CatalogProductGroup[] {
+  switch (category) {
+    case 'men':
+      return ['men', 'clothing'];
+    case 'women':
+      return ['women', 'clothing'];
+    case 'shoes':
+      return ['shoes'];
+    case 'accessories':
+      return ['accessories'];
+    case 'fragrances':
+      return ['fragrances'];
+    default:
+      return [];
   }
-
-  const subcategoryLabel = `${subcategorySlug ?? ''} ${subcategoryName ?? ''}`;
-  if (
-    subcategoryCategoryId === categoryIdBySlug.get('accessories') ||
-    /accessor/i.test(subcategoryLabel)
-  ) {
-    return 'accessories';
-  }
-
-  return 'clothing';
 }

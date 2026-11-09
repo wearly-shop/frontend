@@ -1,18 +1,16 @@
-import type { CatalogProductGroup } from '@/features/catalog/model/catalogCategory';
+import { CATALOG_GROUPS, type CatalogProductGroup } from '@/features/catalog/model/catalogCategory';
 import type { CatalogProduct } from '@/features/catalog/model/catalogProduct';
 import type { Brand, CatalogColor, CatalogSize } from '@/store/types';
 
 /** A filter that offers fewer options than this cannot narrow anything down, so it is hidden. */
 const MIN_FACET_OPTIONS = 2;
 
-const GROUP_ORDER: CatalogProductGroup[] = ['accessories', 'clothing', 'fragrances'];
-
 /**
  * Options offered by the filter panel for one catalog category.
  * An empty list means the filter does not apply to that category and must not be shown.
  */
 export type CatalogFacets = {
-  /** Product groups of the category. Only the "all products" page has more than one. */
+  /** Sections of the catalog to pick from. Only the "all products" page offers them. */
   groups: CatalogProductGroup[];
   brands: Brand[];
   colors: CatalogColor[];
@@ -25,6 +23,8 @@ export type CatalogFacets = {
 type BuildCatalogFacetsArgs = {
   /** Products of the current category, before the shopper's own filters are applied. */
   products: CatalogProduct[];
+  /** True on the page with every product; a single category has nothing to pick between. */
+  offerGroups: boolean;
   brands: Brand[];
   colors: CatalogColor[];
   sizes: CatalogSize[];
@@ -42,6 +42,7 @@ function onlyIfChoice<T>(options: T[]): T[] {
  */
 export function buildCatalogFacets({
   products,
+  offerGroups,
   brands,
   colors,
   sizes,
@@ -52,7 +53,7 @@ export function buildCatalogFacets({
   const sizeIds = new Set<number>();
 
   for (const product of products) {
-    if (product.group) groupSet.add(product.group);
+    product.groups?.forEach((group) => groupSet.add(group));
     if (product.brandId != null) brandIds.add(Number(product.brandId));
     product.colorIds?.forEach((id) => colorIds.add(Number(id)));
     product.sizeIds?.forEach((id) => sizeIds.add(Number(id)));
@@ -68,7 +69,7 @@ export function buildCatalogFacets({
   const comparableSizes = sizeKinds.size === 1 ? onlyIfChoice(usedSizes) : [];
 
   return {
-    groups: onlyIfChoice(GROUP_ORDER.filter((group) => groupSet.has(group))),
+    groups: offerGroups ? onlyIfChoice(CATALOG_GROUPS.filter((group) => groupSet.has(group))) : [],
     brands: onlyIfChoice(brands.filter((brand) => brandIds.has(Number(brand.id)))),
     colors: onlyIfChoice(colors.filter((color) => colorIds.has(Number(color.id)))),
     sizes: comparableSizes,

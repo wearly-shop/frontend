@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProductShowcase from '@/widgets/ProductShowcase/ProductShowcase';
 // import ProductReviews from '@/widgets/ProductReviews/ProductReviews';
+import { getColorLabel } from '@/i18n/colorLabel';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { isCatalogListingSlug } from '@/features/catalog/model/catalogCategory';
 import ClothingProductCard from '@/features/catalog/ui/CatalogProductCard/CatalogProductCard';
@@ -113,8 +114,12 @@ export default function Product() {
   const params = useParams();
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const slugOrId = (params.id ?? params.slug) as string;
+
+  // A catalog card filtered by color links here with `?color=<id>` so that color opens first.
+  const requestedColorId = Number(searchParams.get('color') ?? Number.NaN);
 
   // ==========================================
   // PRODUCT QUERY
@@ -245,7 +250,11 @@ export default function Product() {
     }
 
     const preferredCurrency = locale === 'uk' ? 'UAH' : 'USD';
-    const cheapest = [...productVariants].sort((left, right) => {
+    const requestedColorVariants = productVariants.filter(
+      (variant) => variant.color != null && Number(variant.color) === requestedColorId,
+    );
+    const candidates = requestedColorVariants.length > 0 ? requestedColorVariants : productVariants;
+    const cheapest = [...candidates].sort((left, right) => {
       const baseLeftPrice =
         resolveVariantPrice({ variants: [left], currencies: currenciesRaw, preferredCurrency })
           ?.amount ?? Number.POSITIVE_INFINITY;
@@ -274,7 +283,7 @@ export default function Product() {
     })[0];
 
     return cheapest ?? findMatchingVariant({ variants: productVariants });
-  }, [currenciesRaw, discounts, locale, productVariants, selectedVariantId]);
+  }, [currenciesRaw, discounts, locale, productVariants, requestedColorId, selectedVariantId]);
 
   const selectedVariantImages = useMemo(
     () =>
@@ -368,7 +377,7 @@ export default function Product() {
       ...option,
       alt: formatMessage(t.product.imageAlt.color, {
         title: localizedProductName,
-        color: option.name,
+        color: getColorLabel(option.name, t.colors),
       }),
     }));
   }, [
@@ -377,6 +386,7 @@ export default function Product() {
     localizedProductName,
     productImages,
     productVariants,
+    t.colors,
     t.product.imageAlt.color,
   ]);
 
@@ -464,7 +474,6 @@ export default function Product() {
         images: similarRaw.images,
         currencies: currenciesRaw,
         discounts,
-        categoryIdBySlug: new Map(),
       });
 
       return {

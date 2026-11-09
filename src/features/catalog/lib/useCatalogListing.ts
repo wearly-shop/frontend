@@ -4,11 +4,13 @@ import { useEffect, useMemo } from 'react';
 
 import {
   isFragranceSubcategory,
+  isShoeSubcategory,
   resolveProductCatalogCategory,
   type CatalogScope,
 } from '@/features/catalog/model/catalogCategory';
 import {
   matchesVariantFilters,
+  pickColorView,
   type CatalogListingFilters,
   type CatalogSortOption,
 } from '@/features/catalog/model/catalogFilters';
@@ -95,7 +97,7 @@ function matchesRouteCategory(
   }
 
   if (category === 'shoes') {
-    return parent === 'shoes';
+    return parent === 'shoes' || isShoeSubcategory(subcategory);
   }
 
   if (category === 'men') {
@@ -130,6 +132,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     categoriesQuery,
     subcategoriesQuery,
   ];
+  const retryQueries = [...offerQueries, brandsQuery, colorsQuery, sizesQuery, discountsQuery];
   const offersPending = offerQueries.some(
     (query) => query.isLoading || query.isUninitialized || (query.isFetching && query.data == null),
   );
@@ -138,7 +141,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
   const isError = Boolean(productsQuery.isError) || offersFailed;
 
   useEffect(() => {
-    const failed = offerQueries.filter((query) => query.isError && query.data == null);
+    const failed = retryQueries.filter((query) => query.isError && query.data == null);
     if (failed.length === 0) return undefined;
 
     const delay = Math.max(...failed.map((query) => throttleRetryMs(query.error)));
@@ -149,7 +152,20 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     }, delay);
 
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch identities are stable; we only watch error/data
   }, [
+    brandsQuery.isError,
+    brandsQuery.error,
+    brandsQuery.data,
+    colorsQuery.isError,
+    colorsQuery.error,
+    colorsQuery.data,
+    sizesQuery.isError,
+    sizesQuery.error,
+    sizesQuery.data,
+    discountsQuery.isError,
+    discountsQuery.error,
+    discountsQuery.data,
     variantsQuery.isError,
     variantsQuery.error,
     variantsQuery.data,
@@ -269,7 +285,6 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
           images,
           currencies,
           discounts,
-          categoryIdBySlug,
         });
       });
 
@@ -297,12 +312,13 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
       subcategories: visibleReference.subcategories,
       ...buildCatalogFacets({
         products: scopeProducts,
+        offerGroups: category === 'all',
         brands: visibleReference.brands,
         colors: visibleReference.colors,
         sizes: sizesQuery.data ?? [],
       }),
     }),
-    [scopeProducts, visibleReference, sizesQuery.data],
+    [scopeProducts, category, visibleReference, sizesQuery.data],
   );
 
   const products = useMemo(() => {
@@ -320,7 +336,13 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     const genderFilters = new Set(filters.gender ?? []);
     const groupFilters = new Set(filters.group ?? []);
 
-    const filtered = scopeProducts.filter((product) => {
+    // Color and size must describe the same variant. The card then shows that color, so the price
+    // filter and the sort below work with the price of the color the shopper asked for.
+    const matchingProducts = scopeProducts
+      .filter((product) => matchesVariantFilters(product.variantOptions, colorFilters, sizeFilters))
+      .map((product) => pickColorView(product, colorFilters, sizeFilters));
+
+    const filtered = matchingProducts.filter((product) => {
       if (filters.q) {
         const needle = filters.q.toLowerCase();
         const haystack = [product.title, product.description, product.brandName]
@@ -372,17 +394,13 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         }
       }
 
-      if (groupFilters.size > 0 && product.group && !groupFilters.has(product.group)) {
+      if (groupFilters.size > 0 && !(product.groups ?? []).some((g) => groupFilters.has(g))) {
         return false;
       }
 
       if (brandFilters.size > 0) {
         const brandKey = product.brandId != null ? String(product.brandId) : product.brandName;
         if (!brandKey || !brandFilters.has(brandKey)) return false;
-      }
-
-      if (!matchesVariantFilters(product.variantOptions, colorFilters, sizeFilters)) {
-        return false;
       }
 
       return true;

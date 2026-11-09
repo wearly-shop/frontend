@@ -237,12 +237,9 @@ function ProductFields({
   const availableSizes = (sizes.data ?? []).filter(
     (size) => !sizeType || size.size_type === sizeType,
   );
-  const photoColorOptions = [
-    ...new Set(offers.map((offer) => Number(offer.color)).filter((id) => id > 0)),
-  ].flatMap((id) => {
-    const color = colors.data?.find((item) => item.id === id);
-    return color ? [{ id, name: color.name }] : [];
-  });
+  const photoColorOptions = (colors.data ?? [])
+    .filter((color) => color.is_active !== false)
+    .map((color) => ({ id: color.id, name: color.name }));
 
   async function onCreateBrand() {
     setBrandError('');
@@ -1118,11 +1115,15 @@ function ProductFields({
         </div>
       </section>
 
-      <section className={`${cardClass} ${cardPad} flex flex-wrap items-center justify-between gap-4`}>
+      <section
+        className={`${cardClass} ${cardPad} flex flex-wrap items-center justify-between gap-4`}
+      >
         <div className="flex flex-wrap gap-2">
           <label
             className={`inline-flex h-11 cursor-pointer items-center rounded-lg px-5 text-sm ${
-              form.is_active ? 'bg-black text-white' : 'border border-neutral-300 bg-white text-neutral-500'
+              form.is_active
+                ? 'bg-black text-white'
+                : 'border border-neutral-300 bg-white text-neutral-500'
             }`}
           >
             <input
@@ -1137,7 +1138,9 @@ function ProductFields({
           </label>
           <label
             className={`inline-flex h-11 cursor-pointer items-center rounded-lg px-5 text-sm ${
-              form.is_hidden ? 'bg-black text-white' : 'border border-neutral-300 bg-white text-neutral-500'
+              form.is_hidden
+                ? 'bg-black text-white'
+                : 'border border-neutral-300 bg-white text-neutral-500'
             }`}
           >
             <input
@@ -1153,11 +1156,7 @@ function ProductFields({
         </div>
         <div className="flex items-center gap-4">
           {error ? <p className="m-0 text-sm text-[#ef4444]">{error}</p> : null}
-          <button
-            type="submit"
-            disabled={saving}
-            className={adminButton}
-          >
+          <button type="submit" disabled={saving} className={adminButton}>
             {saving ? t.common.saving : t.admin.save}
           </button>
         </div>
