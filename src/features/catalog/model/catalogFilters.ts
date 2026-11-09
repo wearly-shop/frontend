@@ -1,9 +1,10 @@
-import type { CatalogVariantOption } from '@/features/catalog/model/catalogProduct';
+import { CATALOG_GROUPS, type CatalogProductGroup } from '@/features/catalog/model/catalogCategory';
+import type { CatalogProduct, CatalogVariantOption } from '@/features/catalog/model/catalogProduct';
 
 export type CatalogSortOption = 'featured' | 'price_asc' | 'price_desc' | 'newest' | 'bestsellers';
 
 export type CatalogGenderFilter = 'men' | 'women';
-export type CatalogGroupFilter = 'clothing' | 'accessories' | 'fragrances';
+export type CatalogGroupFilter = CatalogProductGroup;
 
 export type CatalogListingFilters = {
   q?: string;
@@ -28,11 +29,7 @@ export const CATALOG_SORT_OPTIONS: CatalogSortOption[] = [
 ];
 
 export const CATALOG_GENDER_FILTERS: CatalogGenderFilter[] = ['men', 'women'];
-export const CATALOG_GROUP_FILTERS: CatalogGroupFilter[] = [
-  'clothing',
-  'accessories',
-  'fragrances',
-];
+export const CATALOG_GROUP_FILTERS: readonly CatalogGroupFilter[] = CATALOG_GROUPS;
 
 export function isCatalogSortOption(value: string | null | undefined): value is CatalogSortOption {
   return Boolean(value && CATALOG_SORT_OPTIONS.includes(value as CatalogSortOption));
@@ -97,4 +94,40 @@ export function matchesVariantFilters(
       (colors.size === 0 || matchesOption(colors, option.colorId, option.colorName)) &&
       (sizes.size === 0 || matchesOption(sizes, option.sizeId, option.sizeName)),
   );
+}
+
+/** The first selected color that some variant (in a selected size, if any) really comes in. */
+function findMatchingColorId(
+  options: CatalogVariantOption[] | undefined,
+  colors: ReadonlySet<string>,
+  sizes: ReadonlySet<string>,
+): number | undefined {
+  for (const value of colors) {
+    const wanted = new Set([value]);
+    const match = (options ?? []).find(
+      (option) =>
+        option.colorId != null &&
+        matchesOption(wanted, option.colorId, option.colorName) &&
+        (sizes.size === 0 || matchesOption(sizes, option.sizeId, option.sizeName)),
+    );
+    if (match?.colorId != null) return match.colorId;
+  }
+
+  return undefined;
+}
+
+/**
+ * A card shows one color of a product that comes in several. When the shopper filters by color,
+ * the card has to show that color (photo, price, stock, link), not the product's default one.
+ */
+export function pickColorView(
+  product: CatalogProduct,
+  colors: ReadonlySet<string>,
+  sizes: ReadonlySet<string>,
+): CatalogProduct {
+  if (colors.size === 0 || !product.colorViews) return product;
+
+  const colorId = findMatchingColorId(product.variantOptions, colors, sizes);
+  const view = colorId != null ? product.colorViews[colorId] : undefined;
+  return view ? { ...product, ...view } : product;
 }

@@ -25,6 +25,7 @@ import {
   normalizeCurrencyCode,
 } from '@/features/catalog/lib/resolveVariantOffer';
 import { getCartLinePrice } from '@/features/sales/lib/cartDiscounts';
+import { getColorLabel } from '@/i18n/colorLabel';
 import { formatMessage, useTranslation } from '@/i18n/useTranslation';
 import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
 import { useGetCurrentProfileQuery } from '@/store/endpoints/profilesEndpoints';
@@ -773,7 +774,7 @@ export default function CheckoutPage() {
                           <p className="m-0 mt-1 font-(family-name:--font-poppins) text-[10px] leading-[1.35] text-black/70">
                             {t.checkout.sku}: {item.sku || '—'}
                             <br />
-                            {t.checkout.color}: {item.color || '—'}
+                            {t.checkout.color}: {getColorLabel(item.color, t.colors) || '—'}
                             <br />
                             {t.checkout.size}: {item.size || '—'}
                           </p>

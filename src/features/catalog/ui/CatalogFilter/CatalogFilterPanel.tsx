@@ -8,6 +8,7 @@ import type {
 } from '@/features/catalog/model/catalogFilters';
 import { catalogFilterPanel } from '@/features/catalog/ui/catalogClasses';
 import type { Brand, CatalogColor, CatalogSize } from '@/store/types';
+import { getColorLabel } from '@/i18n/colorLabel';
 import { useTranslation } from '@/i18n/useTranslation';
 
 export type FilterDraft = {
@@ -266,14 +267,14 @@ export default function CatalogFilterPanel({
     onClear();
   };
 
-  const groupLabels: Record<CatalogGroupFilter, string> = {
-    accessories: t.catalog.categoryGroups.accessories,
-    clothing: t.catalog.categoryGroups.clothing,
-    fragrances: t.catalog.categoryGroups.fragrances,
-  };
-  const groupOptions = groups.map((value) => ({ value, label: groupLabels[value] }));
+  const groupOptions = groups.map((value) => ({
+    value,
+    label: t.catalog.categoryGroups[value],
+  }));
   const sizeOptions = sizes.map((item) => ({ value: String(item.id), label: item.name }));
-  const colorOptions = colors.map((item) => ({ value: String(item.id), label: item.name }));
+  const colorOptions = colors
+    .map((item) => ({ value: String(item.id), label: getColorLabel(item.name, t.colors) }))
+    .sort((left, right) => left.label.localeCompare(right.label, locale));
   const brandOptions = brands.map((item) => ({ value: String(item.id), label: item.name }));
   const sizeTitle =
     sizeKind === 'perfume' ? t.catalog.filterGroups.volume : t.catalog.filterGroups.size;

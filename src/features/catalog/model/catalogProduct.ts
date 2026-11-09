@@ -13,6 +13,20 @@ export type CatalogVariantOption = {
   sizeName?: string;
 };
 
+/** What a card shows for one specific color of a product. */
+export type CatalogColorView = Pick<
+  CatalogProduct,
+  | 'image'
+  | 'price'
+  | 'compareAt'
+  | 'badge'
+  | 'priceValue'
+  | 'inStock'
+  | 'stockTotal'
+  | 'cartLine'
+  | 'href'
+>;
+
 export type CatalogProduct = {
   id: string;
   title: string;
@@ -27,7 +41,8 @@ export type CatalogProduct = {
   category?: CatalogListingSlug;
   subcategory?: string;
   type?: string;
-  group?: CatalogProductGroup;
+  /** Filter sections the product belongs to (see `groupsOfCategory`). */
+  groups?: CatalogProductGroup[];
   genders?: ProductVariantGender[];
   stockTotal?: number;
   inStock?: boolean;
@@ -39,6 +54,8 @@ export type CatalogProduct = {
   colorIds?: number[];
   sizeIds?: number[];
   variantOptions?: CatalogVariantOption[];
+  /** The card as it looks for each color, by color id. Only set when the product has 2+ colors. */
+  colorViews?: Record<number, CatalogColorView>;
   priceValue?: number;
   compareAt?: string;
   badge?: string;
