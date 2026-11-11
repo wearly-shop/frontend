@@ -16,5 +16,23 @@
   ],
   "images": {
     "binding": "IMAGES"
+  },
+  "env": {
+    "dev": {
+      "name": "frontend-dev",
+      "assets": {
+        "directory": ".open-next/assets",
+        "binding": "ASSETS"
+      },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "frontend-dev"
+        }
+      ],
+      "images": {
+        "binding": "IMAGES"
+      }
+    }
   }
 }
