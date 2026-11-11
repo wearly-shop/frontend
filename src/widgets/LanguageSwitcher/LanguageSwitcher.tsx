@@ -84,7 +84,7 @@ export default function LanguageSwitcher({ variant = 'inline' }: LanguageSwitche
 
   return (
     <div
-      className="flex items-center gap-2 text-sm font-medium tracking-wide uppercase"
+      className="flex items-center gap-2 font-(family-name:--font-unbounded) text-base font-normal leading-5 uppercase"
       role="group"
       aria-label={t.common.language}
     >
@@ -97,8 +97,10 @@ export default function LanguageSwitcher({ variant = 'inline' }: LanguageSwitche
           ) : null}
           <button
             type="button"
-            className={`cursor-pointer border-none bg-transparent px-0 py-1 text-inherit underline decoration-transparent transition-[text-decoration-color,opacity] duration-300 ease-in-out hover:decoration-inherit ${
-              locale === code ? 'decoration-inherit' : ''
+            className={`cursor-pointer rounded border-none px-2.5 py-1.5 transition-colors duration-200 ${
+              locale === code
+                ? 'bg-dark text-white'
+                : 'bg-transparent text-dark/65 hover:bg-black/5 hover:text-dark'
             }`}
             onClick={() => setLocale(code as Locale)}
             aria-pressed={locale === code}

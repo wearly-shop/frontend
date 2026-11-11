@@ -8,8 +8,8 @@ import { useTranslation } from '@/i18n/useTranslation';
 import { isActivePath } from '@/widgets/Header/headerActionClasses';
 
 import BrandsMegaMenu from './BrandsMegaMenu';
+import CatalogMegaMenu from './CatalogMegaMenu';
 import NavMegaMenuItem from './NavMegaMenuItem';
-import ShopMegaMenu from './ShopMegaMenu';
 import { getNavLinkClass, headerNav } from './navigationClasses';
 
 export default function Navigation() {
@@ -22,15 +22,12 @@ export default function Navigation() {
   return (
     <nav aria-label="Main" className="h-full">
       <ul className={headerNav.list}>
-        <li>
-          <Link
-            href={catalogRoutes.index}
-            className={getNavLinkClass(isCatalogActive)}
-            aria-current={isCatalogActive ? 'page' : undefined}
-          >
-            {t.nav.catalog}
-          </Link>
-        </li>
+        <NavMegaMenuItem
+          label={t.nav.catalog}
+          isActive={isCatalogActive}
+          panelLabel={t.nav.catalogMenuAriaLabel}
+          panel={<CatalogMegaMenu />}
+        />
 
         <li>
           <Link
@@ -50,13 +47,6 @@ export default function Navigation() {
           panel={<BrandsMegaMenu />}
         />
 
-        <NavMegaMenuItem
-          label={t.nav.shop}
-          href={catalogRoutes.index}
-          isActive={false}
-          panelLabel={t.nav.shopMenuAriaLabel}
-          panel={<ShopMegaMenu />}
-        />
       </ul>
     </nav>
   );

@@ -1,68 +1,76 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import {
-  CATALOG_GENDER_FILTERS,
-  CATALOG_GROUP_FILTERS,
-  type CatalogGenderFilter,
-  type CatalogGroupFilter,
-  type CatalogSortOption,
+import type {
+  CatalogGenderFilter,
+  CatalogGroupFilter,
 } from '@/features/catalog/model/catalogFilters';
 import { catalogFilterPanel } from '@/features/catalog/ui/catalogClasses';
-import type { Brand, CatalogColor, CatalogSize, Subcategory } from '@/store/types';
+import type { Brand, CatalogColor, CatalogSize } from '@/store/types';
+import { getColorLabel } from '@/i18n/colorLabel';
 import { useTranslation } from '@/i18n/useTranslation';
 
-type FilterDraft = {
-  sort: CatalogSortOption;
+export type FilterDraft = {
   gender: CatalogGenderFilter[];
   subcategory: string[];
   group: CatalogGroupFilter[];
   size: string[];
   color: string[];
   brand: string[];
+  minPrice: string;
+  maxPrice: string;
 };
 
 type CatalogFilterPanelProps = {
   isOpen: boolean;
   onClose: () => void;
-  brands: Brand[];
-  subcategories: Subcategory[];
-  colors: CatalogColor[];
+  /**
+   * Options offered by the current category. An empty list means the filter does not apply
+   * to this category, so its section is not rendered at all.
+   */
+  groups: CatalogGroupFilter[];
   sizes: CatalogSize[];
+  /** `size_type` of `sizes`; perfume sizes are volumes, so the section is titled accordingly. */
+  sizeKind?: string;
+  colors: CatalogColor[];
+  brands: Brand[];
   selectedBrands: string[];
   selectedColors: string[];
   selectedSizes: string[];
   selectedSubcategories: string[];
   selectedGenders: CatalogGenderFilter[];
   selectedGroups: CatalogGroupFilter[];
-  sort: CatalogSortOption;
+  selectedMinPrice?: number;
+  selectedMaxPrice?: number;
   onApply: (next: FilterDraft) => void;
+  onClear: () => void;
 };
 
-type AccordionId =
-  | 'sort'
-  | 'gender'
-  | 'productType'
-  | 'categories'
-  | 'size'
-  | 'color'
-  | 'brand';
+type AccordionId = 'categories' | 'size' | 'color' | 'brand';
+
+type FilterOption<T extends string> = { value: T; label: string };
+
+const EMPTY_DRAFT: FilterDraft = {
+  gender: [],
+  subcategory: [],
+  group: [],
+  size: [],
+  color: [],
+  brand: [],
+  minPrice: '',
+  maxPrice: '',
+};
+
+const ALL_SECTIONS_CLOSED: Record<AccordionId, boolean> = {
+  categories: false,
+  size: false,
+  color: false,
+  brand: false,
+};
 
 function toggleValue<T extends string>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-}
-
-function withAllSelected<T extends string>(selected: T[], all: readonly T[]): T[] {
-  return selected.length === 0 ? [...all] : selected;
-}
-
-function isEverySelected(selected: readonly string[], all: readonly string[]) {
-  return all.length > 0 && all.every((value) => selected.includes(value));
-}
-
-function toggleAllValues<T extends string>(selected: T[], all: readonly T[]): T[] {
-  return isEverySelected(selected, all) ? [] : [...all];
 }
 
 function AccordionIcon({ open }: { open: boolean }) {
@@ -114,62 +122,91 @@ function CheckboxControl({ checked }: { checked: boolean }) {
   );
 }
 
-function RadioControl({ checked }: { checked: boolean }) {
+type FilterAccordionProps<T extends string> = {
+  title: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  options: FilterOption<T>[];
+  selected: T[];
+  onChange: (next: T[]) => void;
+};
+
+function FilterAccordion<T extends string>({
+  title,
+  isOpen,
+  onToggle,
+  options,
+  selected,
+  onChange,
+}: FilterAccordionProps<T>) {
   return (
-    <span
-      className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border ${
-        checked ? 'border-black' : 'border-black/35'
-      }`}
-      aria-hidden
-    >
-      <span className={`size-2.5 rounded-full ${checked ? 'bg-black' : 'bg-transparent'}`} />
-    </span>
+    <section>
+      <button
+        type="button"
+        className={catalogFilterPanel.accordionBtn}
+        aria-expanded={isOpen}
+        onClick={onToggle}
+      >
+        {title}
+        <AccordionIcon open={isOpen} />
+      </button>
+      {isOpen ? (
+        <ul className={catalogFilterPanel.optionList}>
+          {options.map((option) => {
+            const checked = selected.includes(option.value);
+            return (
+              <li key={option.value}>
+                <label className={catalogFilterPanel.optionLabel}>
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={checked}
+                    onChange={() => onChange(toggleValue(selected, option.value))}
+                  />
+                  <CheckboxControl checked={checked} />
+                  {option.label}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
 export default function CatalogFilterPanel({
   isOpen,
   onClose,
-  brands,
-  subcategories,
-  colors,
+  groups,
   sizes,
+  sizeKind,
+  colors,
+  brands,
   selectedBrands,
   selectedColors,
   selectedSizes,
   selectedSubcategories,
   selectedGenders,
   selectedGroups,
-  sort,
+  selectedMinPrice,
+  selectedMaxPrice,
   onApply,
+  onClear,
 }: CatalogFilterPanelProps) {
-  const { t } = useTranslation();
-  const [openSections, setOpenSections] = useState<Record<AccordionId, boolean>>({
-    sort: false,
-    gender: false,
-    productType: false,
-    categories: false,
-    size: false,
-    color: false,
-    brand: false,
-  });
+  const { t, locale } = useTranslation();
+  const [openSections, setOpenSections] =
+    useState<Record<AccordionId, boolean>>(ALL_SECTIONS_CLOSED);
   const [draft, setDraft] = useState<FilterDraft>({
-    sort,
     gender: selectedGenders,
     subcategory: selectedSubcategories,
     group: selectedGroups,
     size: selectedSizes,
     color: selectedColors,
     brand: selectedBrands,
+    minPrice: selectedMinPrice?.toString() ?? '',
+    maxPrice: selectedMaxPrice?.toString() ?? '',
   });
-
-  const brandIds = useMemo(() => brands.map((item) => String(item.id)), [brands]);
-  const colorIds = useMemo(() => colors.map((item) => String(item.id)), [colors]);
-  const sizeIds = useMemo(() => sizes.map((item) => String(item.id)), [sizes]);
-  const subcategoryIds = useMemo(
-    () => subcategories.map((item) => item.slug || String(item.id)),
-    [subcategories],
-  );
 
   const wasOpenRef = useRef(false);
 
@@ -192,37 +229,29 @@ export default function CatalogFilterPanel({
     wasOpenRef.current = isOpen;
     if (!justOpened) return;
 
+    // Start from what is applied right now. Nothing is pre-selected: no filter means "show all".
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft({
-      sort,
-      gender: withAllSelected(selectedGenders, CATALOG_GENDER_FILTERS),
-      subcategory: withAllSelected(selectedSubcategories, subcategoryIds),
-      group: withAllSelected(selectedGroups, CATALOG_GROUP_FILTERS),
-      size: withAllSelected(selectedSizes, sizeIds),
-      color: withAllSelected(selectedColors, colorIds),
-      brand: withAllSelected(selectedBrands, brandIds),
+      gender: selectedGenders,
+      subcategory: selectedSubcategories,
+      group: selectedGroups,
+      size: selectedSizes,
+      color: selectedColors,
+      brand: selectedBrands,
+      minPrice: selectedMinPrice?.toString() ?? '',
+      maxPrice: selectedMaxPrice?.toString() ?? '',
     });
-    setOpenSections({
-      sort: false,
-      gender: false,
-      productType: false,
-      categories: false,
-      size: false,
-      color: false,
-      brand: false,
-    });
+    setOpenSections(ALL_SECTIONS_CLOSED);
   }, [
     isOpen,
-    sort,
     selectedGenders,
     selectedSubcategories,
     selectedGroups,
+    selectedMinPrice,
+    selectedMaxPrice,
     selectedSizes,
     selectedColors,
     selectedBrands,
-    subcategoryIds,
-    sizeIds,
-    colorIds,
-    brandIds,
   ]);
 
   const toggleSection = (id: AccordionId) => {
@@ -234,37 +263,21 @@ export default function CatalogFilterPanel({
   };
 
   const clearAll = () => {
-    const next: FilterDraft = {
-      sort: 'featured',
-      gender: [...CATALOG_GENDER_FILTERS],
-      subcategory: subcategoryIds,
-      group: [...CATALOG_GROUP_FILTERS],
-      size: sizeIds,
-      color: colorIds,
-      brand: brandIds,
-    };
-    setDraft(next);
-    onApply(next);
+    setDraft(EMPTY_DRAFT);
+    onClear();
   };
 
-  const sortOptions: Array<{ value: CatalogSortOption; label: string }> = [
-    { value: 'featured', label: t.catalog.sortOptions.recommended },
-    { value: 'price_asc', label: t.catalog.sortOptions.priceAsc },
-    { value: 'price_desc', label: t.catalog.sortOptions.priceDesc },
-    { value: 'newest', label: t.catalog.sortOptions.newest },
-    { value: 'bestsellers', label: t.catalog.sortOptions.bestsellers },
-  ];
-
-  const genderOptions: Array<{ value: CatalogGenderFilter; label: string }> = [
-    { value: 'men', label: t.catalog.genderOptions.men },
-    { value: 'women', label: t.catalog.genderOptions.women },
-  ];
-
-  const groupOptions: Array<{ value: CatalogGroupFilter; label: string }> = [
-    { value: 'accessories', label: t.catalog.categoryGroups.accessories },
-    { value: 'clothing', label: t.catalog.categoryGroups.clothing },
-    { value: 'fragrances', label: t.catalog.categoryGroups.fragrances },
-  ];
+  const groupOptions = groups.map((value) => ({
+    value,
+    label: t.catalog.categoryGroups[value],
+  }));
+  const sizeOptions = sizes.map((item) => ({ value: String(item.id), label: item.name }));
+  const colorOptions = colors
+    .map((item) => ({ value: String(item.id), label: getColorLabel(item.name, t.colors) }))
+    .sort((left, right) => left.label.localeCompare(right.label, locale));
+  const brandOptions = brands.map((item) => ({ value: String(item.id), label: item.name }));
+  const sizeTitle =
+    sizeKind === 'perfume' ? t.catalog.filterGroups.volume : t.catalog.filterGroups.size;
 
   return (
     <div
@@ -307,311 +320,91 @@ export default function CatalogFilterPanel({
         </div>
 
         <div className={catalogFilterPanel.body}>
-          <section>
-            <button
-              type="button"
-              className={catalogFilterPanel.accordionBtn}
-              aria-expanded={openSections.sort}
-              onClick={() => toggleSection('sort')}
-            >
-              {t.catalog.filterGroups.sortBy}
-              <AccordionIcon open={openSections.sort} />
-            </button>
-            {openSections.sort ? (
-              <ul className={catalogFilterPanel.optionList} role="radiogroup">
-                {sortOptions.map((option) => (
-                  <li key={option.value}>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="radio"
-                        name="catalog-sort"
-                        className="sr-only"
-                        checked={draft.sort === option.value}
-                        onChange={() => setList('sort', option.value)}
-                      />
-                      <RadioControl checked={draft.sort === option.value} />
-                      {option.label}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+          <section className="border-b border-black/10 pb-4">
+            <h3 className="m-0 mb-3 text-base font-medium text-black">
+              {t.catalog.filterGroups.price}
+            </h3>
+            <div className="flex items-center gap-3">
+              <label className="flex min-w-0 flex-1 items-center gap-2 rounded border border-black/20 px-3">
+                <span aria-hidden className="text-sm text-black/60">
+                  {locale === 'uk' ? '₴' : '$'}
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  aria-label={t.catalog.minPrice}
+                  placeholder={t.catalog.minPrice}
+                  value={draft.minPrice}
+                  onChange={(event) => setList('minPrice', event.target.value)}
+                  className="h-10 w-full min-w-0 border-0 bg-transparent text-sm outline-none"
+                />
+              </label>
+              <span aria-hidden className="text-black/50">
+                —
+              </span>
+              <label className="flex min-w-0 flex-1 items-center gap-2 rounded border border-black/20 px-3">
+                <span aria-hidden className="text-sm text-black/60">
+                  {locale === 'uk' ? '₴' : '$'}
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  aria-label={t.catalog.maxPrice}
+                  placeholder={t.catalog.maxPrice}
+                  value={draft.maxPrice}
+                  onChange={(event) => setList('maxPrice', event.target.value)}
+                  className="h-10 w-full min-w-0 border-0 bg-transparent text-sm outline-none"
+                />
+              </label>
+            </div>
           </section>
 
-          <section>
-            <button
-              type="button"
-              className={catalogFilterPanel.accordionBtn}
-              aria-expanded={openSections.gender}
-              onClick={() => toggleSection('gender')}
-            >
-              {t.catalog.filterGroups.gender}
-              <AccordionIcon open={openSections.gender} />
-            </button>
-            {openSections.gender ? (
-              <ul className={catalogFilterPanel.optionList}>
-                <li>
-                  <label className={catalogFilterPanel.optionLabel}>
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={isEverySelected(draft.gender, CATALOG_GENDER_FILTERS)}
-                      onChange={() => setList('gender', toggleAllValues(draft.gender, CATALOG_GENDER_FILTERS))}
-                    />
-                    <CheckboxControl checked={isEverySelected(draft.gender, CATALOG_GENDER_FILTERS)} />
-                    {t.catalog.genderAll}
-                  </label>
-                </li>
-                {genderOptions.map((option) => (
-                  <li key={option.value}>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={draft.gender.includes(option.value)}
-                        onChange={() => setList('gender', toggleValue(draft.gender, option.value))}
-                      />
-                      <CheckboxControl checked={draft.gender.includes(option.value)} />
-                      {option.label}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-
-          {subcategories.length > 0 ? (
-            <section>
-              <button
-                type="button"
-                className={catalogFilterPanel.accordionBtn}
-                aria-expanded={openSections.productType}
-                onClick={() => toggleSection('productType')}
-              >
-                {t.catalog.filterGroups.productType}
-                <AccordionIcon open={openSections.productType} />
-              </button>
-              {openSections.productType ? (
-                <ul className={catalogFilterPanel.optionList}>
-                  <li>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={isEverySelected(draft.subcategory, subcategoryIds)}
-                        onChange={() =>
-                          setList('subcategory', toggleAllValues(draft.subcategory, subcategoryIds))
-                        }
-                      />
-                      <CheckboxControl checked={isEverySelected(draft.subcategory, subcategoryIds)} />
-                      {t.catalog.selectAll}
-                    </label>
-                  </li>
-                  {subcategories.map((item) => {
-                    const value = item.slug || String(item.id);
-                    return (
-                      <li key={item.id}>
-                        <label className={catalogFilterPanel.optionLabel}>
-                          <input
-                            type="checkbox"
-                            className="sr-only"
-                            checked={draft.subcategory.includes(value)}
-                            onChange={() =>
-                              setList('subcategory', toggleValue(draft.subcategory, value))
-                            }
-                          />
-                          <CheckboxControl checked={draft.subcategory.includes(value)} />
-                          {item.name}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </section>
+          {groupOptions.length > 0 ? (
+            <FilterAccordion
+              title={t.catalog.filterGroups.categories}
+              isOpen={openSections.categories}
+              onToggle={() => toggleSection('categories')}
+              options={groupOptions}
+              selected={draft.group}
+              onChange={(next) => setList('group', next)}
+            />
           ) : null}
 
-          <section>
-            <button
-              type="button"
-              className={catalogFilterPanel.accordionBtn}
-              aria-expanded={openSections.categories}
-              onClick={() => toggleSection('categories')}
-            >
-              {t.catalog.filterGroups.categories}
-              <AccordionIcon open={openSections.categories} />
-            </button>
-            {openSections.categories ? (
-              <ul className={catalogFilterPanel.optionList}>
-                <li>
-                  <label className={catalogFilterPanel.optionLabel}>
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={isEverySelected(draft.group, CATALOG_GROUP_FILTERS)}
-                      onChange={() => setList('group', toggleAllValues(draft.group, CATALOG_GROUP_FILTERS))}
-                    />
-                    <CheckboxControl checked={isEverySelected(draft.group, CATALOG_GROUP_FILTERS)} />
-                    {t.catalog.selectAll}
-                  </label>
-                </li>
-                {groupOptions.map((option) => (
-                  <li key={option.value}>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={draft.group.includes(option.value)}
-                        onChange={() => setList('group', toggleValue(draft.group, option.value))}
-                      />
-                      <CheckboxControl checked={draft.group.includes(option.value)} />
-                      {option.label}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-
-          {sizes.length > 0 ? (
-            <section>
-              <button
-                type="button"
-                className={catalogFilterPanel.accordionBtn}
-                aria-expanded={openSections.size}
-                onClick={() => toggleSection('size')}
-              >
-                {t.catalog.filterGroups.size}
-                <AccordionIcon open={openSections.size} />
-              </button>
-              {openSections.size ? (
-                <ul className={catalogFilterPanel.optionList}>
-                  <li>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={isEverySelected(draft.size, sizeIds)}
-                        onChange={() => setList('size', toggleAllValues(draft.size, sizeIds))}
-                      />
-                      <CheckboxControl checked={isEverySelected(draft.size, sizeIds)} />
-                      {t.catalog.selectAll}
-                    </label>
-                  </li>
-                  {sizes.map((item) => {
-                    const value = String(item.id);
-                    return (
-                      <li key={item.id}>
-                        <label className={catalogFilterPanel.optionLabel}>
-                          <input
-                            type="checkbox"
-                            className="sr-only"
-                            checked={draft.size.includes(value)}
-                            onChange={() => setList('size', toggleValue(draft.size, value))}
-                          />
-                          <CheckboxControl checked={draft.size.includes(value)} />
-                          {item.name}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </section>
+          {sizeOptions.length > 0 ? (
+            <FilterAccordion
+              title={sizeTitle}
+              isOpen={openSections.size}
+              onToggle={() => toggleSection('size')}
+              options={sizeOptions}
+              selected={draft.size}
+              onChange={(next) => setList('size', next)}
+            />
           ) : null}
 
-          {colors.length > 0 ? (
-            <section>
-              <button
-                type="button"
-                className={catalogFilterPanel.accordionBtn}
-                aria-expanded={openSections.color}
-                onClick={() => toggleSection('color')}
-              >
-                {t.catalog.filterGroups.color}
-                <AccordionIcon open={openSections.color} />
-              </button>
-              {openSections.color ? (
-                <ul className={catalogFilterPanel.optionList}>
-                  <li>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={isEverySelected(draft.color, colorIds)}
-                        onChange={() => setList('color', toggleAllValues(draft.color, colorIds))}
-                      />
-                      <CheckboxControl checked={isEverySelected(draft.color, colorIds)} />
-                      {t.catalog.selectAll}
-                    </label>
-                  </li>
-                  {colors.map((item) => {
-                    const value = String(item.id);
-                    return (
-                      <li key={item.id}>
-                        <label className={catalogFilterPanel.optionLabel}>
-                          <input
-                            type="checkbox"
-                            className="sr-only"
-                            checked={draft.color.includes(value)}
-                            onChange={() => setList('color', toggleValue(draft.color, value))}
-                          />
-                          <CheckboxControl checked={draft.color.includes(value)} />
-                          {item.name}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </section>
+          {colorOptions.length > 0 ? (
+            <FilterAccordion
+              title={t.catalog.filterGroups.color}
+              isOpen={openSections.color}
+              onToggle={() => toggleSection('color')}
+              options={colorOptions}
+              selected={draft.color}
+              onChange={(next) => setList('color', next)}
+            />
           ) : null}
 
-          {brands.length > 0 ? (
-            <section>
-              <button
-                type="button"
-                className={catalogFilterPanel.accordionBtn}
-                aria-expanded={openSections.brand}
-                onClick={() => toggleSection('brand')}
-              >
-                {t.catalog.filterGroups.brand}
-                <AccordionIcon open={openSections.brand} />
-              </button>
-              {openSections.brand ? (
-                <ul className={catalogFilterPanel.optionList}>
-                  <li>
-                    <label className={catalogFilterPanel.optionLabel}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={isEverySelected(draft.brand, brandIds)}
-                        onChange={() => setList('brand', toggleAllValues(draft.brand, brandIds))}
-                      />
-                      <CheckboxControl checked={isEverySelected(draft.brand, brandIds)} />
-                      {t.catalog.selectAll}
-                    </label>
-                  </li>
-                  {brands.map((item) => {
-                    const value = String(item.id);
-                    return (
-                      <li key={item.id}>
-                        <label className={catalogFilterPanel.optionLabel}>
-                          <input
-                            type="checkbox"
-                            className="sr-only"
-                            checked={draft.brand.includes(value)}
-                            onChange={() => setList('brand', toggleValue(draft.brand, value))}
-                          />
-                          <CheckboxControl checked={draft.brand.includes(value)} />
-                          {item.name}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </section>
+          {brandOptions.length > 0 ? (
+            <FilterAccordion
+              title={t.catalog.filterGroups.brand}
+              isOpen={openSections.brand}
+              onToggle={() => toggleSection('brand')}
+              options={brandOptions}
+              selected={draft.brand}
+              onChange={(next) => setList('brand', next)}
+            />
           ) : null}
         </div>
 

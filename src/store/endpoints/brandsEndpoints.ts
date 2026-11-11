@@ -7,12 +7,14 @@ const brandsEndpoints = api.injectEndpoints({
     getBrands: builder.query<Brand[], void>({
       query: () => '/api/brands/',
       transformResponse: (response: unknown) => unwrapList<Brand>(response),
+      providesTags: ['Brand'],
     }),
     getBrandById: builder.query<Brand, number>({
       query: (id) => `/api/brands/${id}/`,
     }),
     createBrand: builder.mutation<Brand, BrandCreateInput>({
       query: (body) => ({ url: '/api/brands/', method: 'POST', body }),
+      invalidatesTags: ['Brand'],
     }),
     updateBrand: builder.mutation<Brand, { id: number; body: BrandUpdateInput }>({
       query: ({ id, body }) => ({

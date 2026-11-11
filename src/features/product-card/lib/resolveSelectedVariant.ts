@@ -10,14 +10,25 @@ export type VariantColorOption = {
   id: number;
   name: string;
   src: string;
+  hex: string;
 };
 
 export function getImagesForVariant(
   images: ProductImageRecord[],
   variantId: number | undefined,
+  variants: ProductVariant[],
 ): ProductImageRecord[] {
   if (variantId == null) return [];
-  return images.filter((image) => Number(image.product_variant) === Number(variantId));
+  const variant = variants.find((item) => Number(item.id) === Number(variantId));
+  const matchingVariantIds =
+    variant?.color != null
+      ? new Set(
+          variants
+            .filter((item) => Number(item.color) === Number(variant.color))
+            .map((item) => Number(item.id)),
+        )
+      : new Set([Number(variantId)]);
+  return images.filter((image) => matchingVariantIds.has(Number(image.product_variant)));
 }
 
 export function findMatchingVariant(args: {
@@ -98,13 +109,19 @@ export function buildVariantColorOptions(args: {
     if (!color) continue;
     seen.add(colorId);
 
-    const variantImages = getImagesForVariant(args.images, Number(variant.id));
+    const colorVariantIds = new Set(
+      args.variants.filter((item) => Number(item.color) === colorId).map((item) => Number(item.id)),
+    );
+    const variantImages = args.images.filter((image) =>
+      colorVariantIds.has(Number(image.product_variant)),
+    );
     options.push({
       id: colorId,
       name: color.name,
       src: pickMainImageUrl(variantImages) ?? '',
+      hex: color.hex_code,
     });
   }
 
-  return options.filter((option) => option.src);
+  return options;
 }

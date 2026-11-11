@@ -1,110 +1,112 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { ReactNode, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useCallback, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  HiOutlineArrowRightOnRectangle,
+  HiOutlineCog6Tooth,
+  HiOutlineHeart,
+  HiOutlineShoppingBag,
+  HiOutlineUser,
+} from 'react-icons/hi2';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { useSessionEmail } from '@/features/auth/hooks/useSessionEmail';
-import {
-  bell,
-  exit,
-  location,
-  orders,
-  user,
-} from '@/features/profile/ui/ProfileForm/icon/ProfileIcon';
-import OrderFormList from '@/features/profile/ui/ProfileForm/OrderFormList/OrderFormList';
-import ProfileFormList from '@/features/profile/ui/ProfileForm/ProfileFormList/ProfileFormList';
+import AccountDetails from '@/features/profile/ui/ProfileForm/AccountDetails';
+import AccountFavorites from '@/features/profile/ui/ProfileForm/AccountFavorites';
+import AccountPassword from '@/features/profile/ui/ProfileForm/AccountPassword';
+import { readAccountProfile } from '@/features/profile/ui/ProfileForm/accountProfile';
+import Orders from '@/features/orders/Orders';
 import { useTranslation } from '@/i18n/useTranslation';
-import { selectCurrentUser } from '@/store/slices/userSlice';
+import { useGetCurrentUserQuery } from '@/store/endpoints/authEndpoints';
 
-import styles from './Profile.module.scss';
-import AddressesList from '@/features/profile/ui/ProfileForm/AddressesList/AddressesList';
-import MyBonuses from '@/features/profile/ui/ProfileForm/ProfileFormList/MyBonuses/MyBonuses';
+type AccountTab = 'profile' | 'settings' | 'favorites' | 'orders';
 
-type MenuId = 'profile' | 'bonuses' | 'orders' | 'addresses' | 'notifications' | 'out';
+function readTab(value: string | null): AccountTab {
+  if (value === 'settings' || value === 'favorites' || value === 'orders') return value;
+  return 'profile';
+}
 
 const ProfileForm = () => {
   const { t } = useTranslation();
   const router = useRouter();
-  const { email: hookEmail } = useSessionEmail();
-  const { logoutUser } = useAuth();
-  const currentUser = useSelector(selectCurrentUser);
+  const searchParams = useSearchParams();
+  const activeTab = readTab(searchParams.get('tab'));
+  const { logoutUser, token } = useAuth();
+  const { data } = useGetCurrentUserQuery(undefined, { skip: !token });
+  const profile = readAccountProfile(data);
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const onNameChange = useCallback((name: string) => setTypedName(name), []);
 
-  const tabMenuContent: Record<string, ReactNode> = {
-    profile: <ProfileFormList />,
-    orders: <OrderFormList />,
-    addresses: <AddressesList />,
-    bonuses: <MyBonuses />,
-  };
+  const displayName = useMemo(() => {
+    if (typedName != null) return typedName;
+    return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim();
+  }, [profile?.first_name, profile?.last_name, typedName]);
 
-  const [activeTab, setActiveTab] = useState<MenuId>('profile');
-  const [activeMenuId, setActiveMenuId] = useState<MenuId>('profile');
-
-  const listMain = useMemo(
+  const menu = useMemo(
     () => [
-      { id: 'profile' as MenuId, name: t.account.profile, icon: user },
-      { id: 'orders' as MenuId, name: t.account.myOrders, icon: orders },
-      { id: 'addresses' as MenuId, name: t.account.addresses, icon: location },
-      { id: 'notifications' as MenuId, name: t.account.notifications, icon: bell },
-      { id: 'out' as MenuId, name: t.account.logOut, icon: exit },
+      { id: 'profile' as const, name: t.account.profile, icon: HiOutlineUser },
+      { id: 'settings' as const, name: t.account.settings, icon: HiOutlineCog6Tooth },
+      { id: 'favorites' as const, name: t.account.favorites, icon: HiOutlineHeart },
+      { id: 'orders' as const, name: t.account.myOrders, icon: HiOutlineShoppingBag },
     ],
     [t],
   );
 
-  function handleMenuClick(id: MenuId) {
-    if (id === 'out') {
-      router.replace('/');
-      logoutUser();
-      return;
-    }
-
-    setActiveMenuId(id);
-    setActiveTab(id);
+  function openTab(id: AccountTab) {
+    router.push(id === 'profile' ? '/profile' : `/profile?tab=${id}`);
   }
 
-  let nameToDisplay = '';
-
-  // 1. Сначала ищем данные во вложенном объекте user (для Google)
-  if (currentUser && typeof currentUser === 'object' && 'user' in currentUser) {
-    const nestedUser = currentUser.user as Record<string, unknown> | null;
-    if (nestedUser && typeof nestedUser === 'object') {
-      const googleName = typeof nestedUser.username === 'string' ? nestedUser.username : '';
-      const googleFirstName =
-        typeof nestedUser.first_name === 'string' ? nestedUser.first_name : '';
-      const googleEmail = typeof nestedUser.email === 'string' ? nestedUser.email : '';
-
-      nameToDisplay = googleFirstName || googleName || googleEmail.split('@')[0] || '';
-    }
+  function logOut() {
+    logoutUser();
+    router.replace('/');
   }
-
-  // 2. Если в Redux ничего не нашлось, падаем на стандартный email из хука (для обычной почты)
-  if (!nameToDisplay && typeof hookEmail === 'string' && hookEmail) {
-    nameToDisplay = hookEmail.split('@')[0];
-  }
-
-  // 3. Если вообще всё пусто, берем заглушку из локализации
-  const displayName = nameToDisplay || t.account.user;
 
   return (
-    <div className={styles.headerProfile}>
-      <div className={styles.main}>
-        <div className={styles.nameUser}>
-          <div>{t.account.hello}</div>
-          <span className={styles.user}>{displayName}</span>
+    <div className="layout-container py-8 md:py-12">
+      <p className="m-0 text-sm text-dark">{t.account.hello}</p>
+      <p className="mt-1 min-h-8 text-[28px] leading-tight font-bold text-dark md:text-[32px]">
+        {displayName}
+      </p>
+      <div className="mt-4 mb-6 h-px w-full bg-black" />
+      <div className="flex flex-col gap-8 md:flex-row md:items-start md:gap-10">
+        <aside className="w-full shrink-0 md:w-max">
+          <nav className="grid w-full grid-cols-2 gap-2 md:flex md:flex-col" aria-label={t.account.account}>
+            {menu.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-black px-3 text-left text-sm ${
+                    isActive ? 'bg-black text-white' : 'bg-white text-dark'
+                  }`}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => openTab(item.id)}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden />
+                  {item.name}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-black bg-white px-3 text-left text-sm text-dark"
+              onClick={logOut}
+            >
+              <HiOutlineArrowRightOnRectangle className="size-4 shrink-0" aria-hidden />
+              {t.account.logOut}
+            </button>
+          </nav>
+        </aside>
+
+        <div className="min-w-0 flex-1">
+          {activeTab === 'profile' ? <AccountDetails onNameChange={onNameChange} /> : null}
+          {activeTab === 'settings' ? <AccountPassword /> : null}
+          {activeTab === 'favorites' ? <AccountFavorites /> : null}
+          {activeTab === 'orders' ? <Orders /> : null}
         </div>
-        {listMain.map((value) => (
-          <div
-            key={value.id}
-            className={activeMenuId === value.id ? styles.listItemMainActive : styles.listItemMain}
-            onClick={() => handleMenuClick(value.id)}
-          >
-            {value.icon}
-            {value.name}
-          </div>
-        ))}
       </div>
-      {tabMenuContent[activeTab]}
     </div>
   );
 };

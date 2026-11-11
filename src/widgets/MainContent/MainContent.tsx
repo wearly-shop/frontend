@@ -13,6 +13,6 @@ export default function MainContent({ children }: MainContentProps) {
   const isBannerPage = hasBannerHeader(pathname);
 
   return (
-    <main className={isBannerPage ? undefined : 'pt-[var(--site-header-height)]'}>{children}</main>
+    <main className={isBannerPage ? undefined : 'pt-[var(--site-header-offset)]'}>{children}</main>
   );
 }

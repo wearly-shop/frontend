@@ -1,16 +1,20 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import {
   isFragranceSubcategory,
+  isShoeSubcategory,
   resolveProductCatalogCategory,
   type CatalogScope,
 } from '@/features/catalog/model/catalogCategory';
-import type {
-  CatalogListingFilters,
-  CatalogSortOption,
+import {
+  matchesVariantFilters,
+  pickColorView,
+  type CatalogListingFilters,
+  type CatalogSortOption,
 } from '@/features/catalog/model/catalogFilters';
+import { buildCatalogFacets } from '@/features/catalog/model/catalogFacets';
 import type { CatalogProduct } from '@/features/catalog/model/catalogProduct';
 import { mapApiProductToCatalogCard } from '@/features/catalog/lib/mapApiProductToCatalogCard';
 import { useTranslation } from '@/i18n/useTranslation';
@@ -27,7 +31,15 @@ import {
   useGetSizesQuery,
 } from '@/store/endpoints/catalogMetaEndpoints';
 import { useGetProductsRawQuery } from '@/store/endpoints/productsEndpoints';
+import { useGetDiscountsQuery } from '@/store/endpoints/discountsEndpoints';
 import type { Brand, CatalogColor, CatalogSize, Subcategory } from '@/store/types';
+
+function throttleRetryMs(error: unknown) {
+  const detail = (error as { data?: { detail?: unknown } } | undefined)?.data?.detail;
+  const seconds = Number(/in (\d+) second/i.exec(typeof detail === 'string' ? detail : '')?.[1]);
+  if (Number.isFinite(seconds) && seconds > 0) return (seconds + 1) * 1000;
+  return 4000;
+}
 
 function sortProducts(products: CatalogProduct[], sort: CatalogSortOption | undefined) {
   const next = [...products];
@@ -53,56 +65,50 @@ function sortProducts(products: CatalogProduct[], sort: CatalogSortOption | unde
   }
 }
 
+function categorySlugFor(categoryId: number | undefined, categoryIdBySlug: Map<string, number>) {
+  if (categoryId == null) return undefined;
+  for (const [slug, id] of categoryIdBySlug) {
+    if (id === categoryId) return slug;
+  }
+  return undefined;
+}
+
+function isAccessorySubcategory(subcategory?: { slug?: string; name?: string }) {
+  return /accessor/i.test(`${subcategory?.slug ?? ''} ${subcategory?.name ?? ''}`);
+}
+
+function isClothingSubcategory(subcategory?: { slug?: string; name?: string }) {
+  return /cloth/i.test(`${subcategory?.slug ?? ''} ${subcategory?.name ?? ''}`);
+}
+
 function matchesRouteCategory(
   category: Exclude<CatalogScope, 'all'>,
-  productName: string,
   subcategory: Subcategory | undefined,
   categoryIdBySlug: Map<string, number>,
-  genders: Array<'male' | 'female' | 'unisex'>,
 ) {
+  const parent = categorySlugFor(subcategory?.category, categoryIdBySlug);
+
   if (category === 'fragrances') {
-    return isFragranceSubcategory(subcategory);
+    return parent === 'perfumes' || parent === 'fragrances' || isFragranceSubcategory(subcategory);
   }
 
   if (category === 'accessories') {
-    return (
-      subcategory?.category === categoryIdBySlug.get('accessories') &&
-      !isFragranceSubcategory(subcategory)
-    );
+    return parent === 'accessories' || isAccessorySubcategory(subcategory);
   }
 
   if (category === 'shoes') {
-    return subcategory?.category === categoryIdBySlug.get('shoes');
+    return parent === 'shoes' || isShoeSubcategory(subcategory);
   }
 
-  const clothingId = categoryIdBySlug.get('clothing');
-  const shoesId = categoryIdBySlug.get('shoes');
-  const isApparel =
-    subcategory?.category === clothingId ||
-    subcategory?.category === shoesId ||
-    subcategory == null;
-
-  if (!isApparel) return false;
-
-  if (genders.length > 0) {
-    if (category === 'men') return genders.some((g) => g === 'male' || g === 'unisex');
-    if (category === 'women') return genders.some((g) => g === 'female' || g === 'unisex');
-  }
-
-  const name = productName.toLowerCase();
   if (category === 'men') {
-    if (/\bwom[ae]n'?s?\b|\bfemale\b|\bladies\b/.test(name)) return false;
-    return /\bmen'?s?\b|\bmale\b|\bman\b/.test(name) || !/\bwom/.test(name);
-  }
-  if (category === 'women') {
-    if (genders.length > 0) {
-      return genders.some((g) => g === 'female' || g === 'unisex');
-    }
-    if (/\bmen'?s?\b|\bmale\b/.test(name) && !/\bwom/.test(name)) return false;
-    return /\bwom[ae]n'?s?\b|\bfemale\b|\bladies\b/.test(name);
+    return parent === 'men' && isClothingSubcategory(subcategory);
   }
 
-  return true;
+  if (category === 'women') {
+    return parent === 'women' && isClothingSubcategory(subcategory);
+  }
+
+  return false;
 }
 
 export function useCatalogListing(category: CatalogScope, filters: CatalogListingFilters = {}) {
@@ -117,11 +123,68 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
   const variantsQuery = useGetProductVariantsQuery();
   const imagesQuery = useGetProductImagesQuery();
   const currenciesQuery = useGetCurrenciesQuery();
+  const discountsQuery = useGetDiscountsQuery();
 
-  const isLoading = productsQuery.isLoading || productsQuery.isUninitialized;
-  const isError = Boolean(productsQuery.isError);
+  const offerQueries = [
+    variantsQuery,
+    imagesQuery,
+    currenciesQuery,
+    categoriesQuery,
+    subcategoriesQuery,
+  ];
+  const retryQueries = [...offerQueries, brandsQuery, colorsQuery, sizesQuery, discountsQuery];
+  const offersPending = offerQueries.some(
+    (query) => query.isLoading || query.isUninitialized || (query.isFetching && query.data == null),
+  );
+  const offersFailed = offerQueries.some((query) => query.isError && query.data == null);
+  const isLoading = productsQuery.isLoading || productsQuery.isUninitialized || offersPending;
+  const isError = Boolean(productsQuery.isError) || offersFailed;
 
-  const facetData = useMemo(() => {
+  useEffect(() => {
+    const failed = retryQueries.filter((query) => query.isError && query.data == null);
+    if (failed.length === 0) return undefined;
+
+    const delay = Math.max(...failed.map((query) => throttleRetryMs(query.error)));
+    const timer = window.setTimeout(() => {
+      failed.forEach((query) => {
+        void query.refetch();
+      });
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch identities are stable; we only watch error/data
+  }, [
+    brandsQuery.isError,
+    brandsQuery.error,
+    brandsQuery.data,
+    colorsQuery.isError,
+    colorsQuery.error,
+    colorsQuery.data,
+    sizesQuery.isError,
+    sizesQuery.error,
+    sizesQuery.data,
+    discountsQuery.isError,
+    discountsQuery.error,
+    discountsQuery.data,
+    variantsQuery.isError,
+    variantsQuery.error,
+    variantsQuery.data,
+    imagesQuery.isError,
+    imagesQuery.error,
+    imagesQuery.data,
+    currenciesQuery.isError,
+    currenciesQuery.error,
+    currenciesQuery.data,
+    categoriesQuery.isError,
+    categoriesQuery.error,
+    categoriesQuery.data,
+    subcategoriesQuery.isError,
+    subcategoriesQuery.error,
+    subcategoriesQuery.data,
+  ]);
+
+  // Reference lists limited to what a shopper may see: active, not hidden, inside this category.
+  const visibleReference = useMemo(() => {
     const brands = (brandsQuery.data ?? []).filter((item) => {
       const active = 'is_active' in item ? (item as { is_active?: boolean }).is_active : true;
       const hidden = 'is_hidden' in item ? (item as { is_hidden?: boolean }).is_hidden : false;
@@ -130,9 +193,6 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
 
     const categories = categoriesQuery.data ?? [];
     const categoryIdBySlug = new Map(categories.map((item) => [item.slug, item.id]));
-    const clothingId = categoryIdBySlug.get('clothing');
-    const shoesId = categoryIdBySlug.get('shoes');
-    const accessoriesId = categoryIdBySlug.get('accessories');
 
     const subcategories = (subcategoriesQuery.data ?? [])
       .filter((item) => {
@@ -142,12 +202,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
       })
       .filter((item) => {
         if (category === 'all') return true;
-        if (category === 'fragrances') return isFragranceSubcategory(item);
-        if (category === 'accessories') {
-          return item.category === accessoriesId && !isFragranceSubcategory(item);
-        }
-        if (category === 'shoes') return item.category === shoesId;
-        return item.category === clothingId || item.category === shoesId;
+        return matchesRouteCategory(category, item, categoryIdBySlug);
       });
 
     const colors = (colorsQuery.data ?? []).filter((item) => {
@@ -155,19 +210,16 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
       return active !== false;
     });
 
-    const sizes = [...(sizesQuery.data ?? [])].sort((a, b) => a.sort_order - b.sort_order);
+    return { brands, subcategories, colors };
+  }, [brandsQuery.data, categoriesQuery.data, subcategoriesQuery.data, colorsQuery.data, category]);
 
-    return { brands, subcategories, colors, sizes };
-  }, [
-    brandsQuery.data,
-    categoriesQuery.data,
-    subcategoriesQuery.data,
-    colorsQuery.data,
-    sizesQuery.data,
-    category,
-  ]);
+  const offersReady = offerQueries.every((query) => query.isSuccess);
 
-  const products = useMemo(() => {
+  // Every product of this category as a card. The shopper's own filters are deliberately NOT
+  // applied here: the filter panel is built from this list, so it only offers what the category has.
+  const scopeProducts = useMemo(() => {
+    if (!offersReady) return [];
+
     // Безопасная фильтрация продуктов (проверяет наличие полей is_active / is_hidden)
     const apiProducts = (productsQuery.data ?? []).filter((product) => {
       const p = product as unknown as { is_active?: boolean; is_hidden?: boolean };
@@ -191,24 +243,17 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     const categoryIdBySlug = new Map(
       (categoriesQuery.data ?? []).map((item) => [item.slug, item.id]),
     );
-    const categorySlugById = new Map(
-      (categoriesQuery.data ?? []).map((item) => [item.id, item.slug]),
-    );
     const variants = variantsQuery.data ?? [];
     const images = imagesQuery.data ?? [];
     const currencies = currenciesQuery.data ?? [];
+    const discounts = discountsQuery.data ?? [];
 
     const mapped = apiProducts
       .filter((product) => {
         if (category === 'all') return true;
 
         const subcategory = subcategoryById.get(Number(product.subcategory));
-        const productVariants = variants.filter(
-          (variant) => Number(variant.product) === Number(product.id),
-        );
-        const genders = productVariants.map((variant) => variant.gender);
-
-        return matchesRouteCategory(category, product.name, subcategory, categoryIdBySlug, genders);
+        return matchesRouteCategory(category, subcategory, categoryIdBySlug);
       })
       .map((product) => {
         const subcategory = subcategoryById.get(Number(product.subcategory));
@@ -239,9 +284,50 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
           sizesById,
           images,
           currencies,
-          categoryIdBySlug,
+          discounts,
         });
       });
+
+    return mapped;
+  }, [
+    offersReady,
+    productsQuery.data,
+    brandsQuery.data,
+    subcategoriesQuery.data,
+    categoriesQuery.data,
+    colorsQuery.data,
+    sizesQuery.data,
+    variantsQuery.data,
+    imagesQuery.data,
+    currenciesQuery.data,
+    discountsQuery.data,
+    category,
+    locale,
+  ]);
+
+  // What the filter panel offers for this category. Nothing here depends on the applied filters,
+  // so options never disappear while the shopper is picking them.
+  const facets = useMemo(
+    () => ({
+      subcategories: visibleReference.subcategories,
+      ...buildCatalogFacets({
+        products: scopeProducts,
+        offerGroups: category === 'all',
+        brands: visibleReference.brands,
+        colors: visibleReference.colors,
+        sizes: sizesQuery.data ?? [],
+      }),
+    }),
+    [scopeProducts, category, visibleReference, sizesQuery.data],
+  );
+
+  const products = useMemo(() => {
+    const subcategoryById = new Map<number, Subcategory>(
+      (subcategoriesQuery.data ?? []).map((item) => [item.id, item]),
+    );
+    const categorySlugById = new Map(
+      (categoriesQuery.data ?? []).map((item) => [item.id, item.slug]),
+    );
 
     const brandFilters = new Set(filters.brand ?? []);
     const colorFilters = new Set(filters.color ?? []);
@@ -250,7 +336,13 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     const genderFilters = new Set(filters.gender ?? []);
     const groupFilters = new Set(filters.group ?? []);
 
-    const filtered = mapped.filter((product) => {
+    // Color and size must describe the same variant. The card then shows that color, so the price
+    // filter and the sort below work with the price of the color the shopper asked for.
+    const matchingProducts = scopeProducts
+      .filter((product) => matchesVariantFilters(product.variantOptions, colorFilters, sizeFilters))
+      .map((product) => pickColorView(product, colorFilters, sizeFilters));
+
+    const filtered = matchingProducts.filter((product) => {
       if (filters.q) {
         const needle = filters.q.toLowerCase();
         const haystack = [product.title, product.description, product.brandName]
@@ -277,6 +369,19 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
       }
       if (filters.type && product.type !== filters.type) return false;
 
+      if (
+        filters.minPrice !== undefined &&
+        (product.priceValue === undefined || product.priceValue < filters.minPrice)
+      ) {
+        return false;
+      }
+      if (
+        filters.maxPrice !== undefined &&
+        (product.priceValue === undefined || product.priceValue > filters.maxPrice)
+      ) {
+        return false;
+      }
+
       if (genderFilters.size > 0 && genderFilters.size < 2) {
         const genders = product.genders ?? [];
         const wantsMen = genderFilters.has('men');
@@ -289,7 +394,7 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         }
       }
 
-      if (groupFilters.size > 0 && product.group && !groupFilters.has(product.group)) {
+      if (groupFilters.size > 0 && !(product.groups ?? []).some((g) => groupFilters.has(g))) {
         return false;
       }
 
@@ -298,40 +403,14 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
         if (!brandKey || !brandFilters.has(brandKey)) return false;
       }
 
-      if (colorFilters.size > 0) {
-        const ids = (product.colorIds ?? []).map(String);
-        const names = (product.colors ?? []).map((color) => color.name.toLowerCase());
-        const hit = [...colorFilters].some(
-          (value) => ids.includes(value) || names.includes(value.toLowerCase()),
-        );
-        if (!hit) return false;
-      }
-
-      if (sizeFilters.size > 0) {
-        const ids = (product.sizeIds ?? []).map(String);
-        const names = (product.sizes ?? []).map((size) => size.toLowerCase());
-        const hit = [...sizeFilters].some(
-          (value) => ids.includes(value) || names.includes(value.toLowerCase()),
-        );
-        if (!hit) return false;
-      }
-
       return true;
     });
 
     return sortProducts(filtered, filters.sort);
   }, [
-    productsQuery.data,
-    brandsQuery.data,
+    scopeProducts,
     subcategoriesQuery.data,
     categoriesQuery.data,
-    colorsQuery.data,
-    sizesQuery.data,
-    variantsQuery.data,
-    imagesQuery.data,
-    currenciesQuery.data,
-    category,
-    locale,
     filters.q,
     filters.subcategory,
     filters.type,
@@ -340,12 +419,14 @@ export function useCatalogListing(category: CatalogScope, filters: CatalogListin
     filters.brand,
     filters.color,
     filters.size,
+    filters.minPrice,
+    filters.maxPrice,
     filters.sort,
   ]);
 
   return {
     products,
-    facets: facetData,
+    facets,
     isLoading,
     isError,
     isFetching: productsQuery.isFetching,

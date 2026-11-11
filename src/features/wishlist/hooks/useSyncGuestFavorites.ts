@@ -4,6 +4,7 @@ import { useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import {
+  isAlreadyFavoriteError,
   pickVariantForProduct,
   toApiProductId,
 } from '@/features/wishlist/lib/favorites';

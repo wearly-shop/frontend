@@ -1,71 +1,105 @@
 'use client';
 
-import { skipToken } from '@reduxjs/toolkit/query';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
+import { adminButton } from '@/app/admin/adminClasses';
+import { phoneCountries, splitPhoneNumber } from '@/features/checkout/lib/phoneCountries';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSessionEmail } from '@/features/auth/hooks/useSessionEmail';
 import { useTranslation } from '@/i18n/useTranslation';
-import { toImageUrl } from '@/store/api/mappers/products.mapper';
-import { useGetProfileByIdQuery, usePatchProfileMutation, usePatchProfilePhotoMutation } from '@/store/endpoints/profilesEndpoints';
+import PhoneNumberField from '@/shared/PhoneNumberField';
+import {
+  useGetCurrentProfileQuery,
+  usePatchProfileMutation,
+  usePatchProfilePhotoMutation,
+} from '@/store/endpoints/profilesEndpoints';
 import type { Profile, ProfileUpdateInput } from '@/store/types';
 
-import AdminPhotoEditor, { type AdminPhoto } from './AdminPhotoEditor';
+import {
+  profileImageSrc,
+  publishAdminProfileName,
+  publishAdminProfilePhoto,
+  readStoredProfilePhoto,
+  rememberProfilePhoto,
+} from './adminProfileIdentity';
 import { formErrorText } from './formError';
 
-const fieldClass =
-  'h-11 w-full rounded-xl border border-[#e7eaf0] bg-[#f8f9fc] px-4 text-sm text-[#1d2433] outline-none transition-colors focus:border-[#3d6bff] focus:bg-white';
-const labelClass = 'mb-1.5 block text-xs font-semibold tracking-wide text-[#8b93a1] uppercase';
+const labelClass = 'mb-1.5 block text-sm text-dark/80';
+const inputClass =
+  'h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-dark outline-none focus:border-black';
+const phoneInputClass =
+  'flex h-11 min-w-0 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3';
+const cardClass = 'rounded-xl border border-neutral-200 p-5 md:p-6';
 
 type ProfileFormState = {
   first_name: string;
   last_name: string;
   phone: string;
-};
-
-const emptyForm: ProfileFormState = {
-  first_name: '',
-  last_name: '',
-  phone: '',
+  phoneIso: string;
 };
 
 function profileToForm(profile: Profile): ProfileFormState {
+  const phone = splitPhoneNumber(profile.phone ?? '');
   return {
     first_name: profile.first_name ?? '',
     last_name: profile.last_name ?? '',
-    phone: profile.phone ?? '',
+    phone: phone.nationalNumber,
+    phoneIso: phone.countryIso,
   };
-}
-
-function profilePhoto(profile: Profile) {
-  const extra = profile as Profile & { photo?: string | null; avatar?: string | null; image?: string | null };
-  return toImageUrl(extra.photo || extra.avatar || extra.image || '');
 }
 
 function ProfileFields({
   initial,
   initialPhoto,
-  userId,
+  profileId,
   email,
 }: {
   initial: ProfileFormState;
   initialPhoto: string;
-  userId: number | null;
+  profileId: number | null;
   email: string;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [patchProfile, { isLoading }] = usePatchProfileMutation();
   const [patchProfilePhoto, photoState] = usePatchProfilePhotoMutation();
   const [form, setForm] = useState(initial);
-  const [photos, setPhotos] = useState<AdminPhoto[]>(
-    initialPhoto ? [{ key: 'profile-photo', src: initialPhoto }] : [],
-  );
+  const [photoSrc, setPhotoSrc] = useState(initialPhoto);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const saving = isLoading || photoState.isLoading;
+  const displayName = [form.first_name, form.last_name].filter(Boolean).join(' ').trim();
+  const selectedPhone =
+    phoneCountries.find((country) => country.iso === form.phoneIso) ?? phoneCountries[0];
 
-  function setField(name: keyof ProfileFormState, value: string) {
+  useEffect(() => {
+    if (initialPhoto || !profileId) return;
+    const stored = readStoredProfilePhoto(profileId);
+    if (stored) setPhotoSrc((current) => current || stored);
+  }, [initialPhoto, profileId]);
+
+  useEffect(() => {
+    publishAdminProfileName(displayName);
+  }, [displayName]);
+
+  useEffect(
+    () => () => {
+      publishAdminProfileName(null);
+      publishAdminProfilePhoto(null);
+    },
+    [],
+  );
+
+  function setField(name: 'first_name' | 'last_name' | 'phone', value: string) {
     setForm((current) => ({ ...current, [name]: value }));
+  }
+
+  function onPhoto(file: File | null) {
+    setPhotoFile(file);
+    if (!file) return;
+    const src = URL.createObjectURL(file);
+    setPhotoSrc(src);
+    publishAdminProfilePhoto(src);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -73,21 +107,30 @@ function ProfileFields({
     setMessage('');
     setError('');
 
-    if (!userId) {
+    if (!profileId) {
       setError(t.admin.signInToSave);
       return;
     }
 
     const body: ProfileUpdateInput = {
-      first_name: form.first_name,
-      last_name: form.last_name,
-      phone: form.phone,
+      first_name: form.first_name.trim(),
+      last_name: form.last_name.trim(),
+      ...(form.phone.trim()
+        ? { phone: `${selectedPhone.dial}${form.phone.replace(/\D/g, '')}` }
+        : {}),
     };
 
     try {
-      await patchProfile({ profile_id: userId, body }).unwrap();
-      const file = photos[0]?.file;
-      if (file) await patchProfilePhoto({ profile_id: userId, photo: file }).unwrap();
+      await patchProfile({ profile_id: profileId, body }).unwrap();
+      if (photoFile) {
+        await rememberProfilePhoto(profileId, photoFile);
+        try {
+          await patchProfilePhoto({ profile_id: profileId, photo: photoFile }).unwrap();
+        } catch {
+          // The profile API has no photo field. The sidebar keeps the local copy.
+        }
+        setPhotoFile(null);
+      }
       setMessage(t.admin.saved);
     } catch (submitError) {
       setError(formErrorText(submitError, t.admin.saveError));
@@ -95,66 +138,136 @@ function ProfileFields({
   }
 
   return (
-    <form onSubmit={onSubmit} className="rounded-2xl bg-white p-6 shadow-[0_10px_30px_rgb(30_41_59/6%)]">
-      <div className="flex items-start gap-8">
-        <AdminPhotoEditor photos={photos} onChange={setPhotos} multiple={false} shape="avatar" label={t.admin.photo} />
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-4">
-          <label className="block">
+    <div>
+      <p className="m-0 text-sm text-dark">{t.account.hello}</p>
+      <p className="mt-1 min-h-8 text-[28px] leading-tight font-bold text-dark md:text-[32px]">
+        {displayName}
+      </p>
+      <div className="mt-4 mb-6 h-px w-full bg-black" />
+
+      <form className={cardClass} onSubmit={onSubmit}>
+        <h2 className="m-0 mb-5 text-lg font-medium text-dark">{t.profile.personalDataTitle}</h2>
+
+        <label className="mb-6 flex w-max cursor-pointer flex-col items-center gap-2">
+          <span className="flex size-24 items-center justify-center overflow-hidden rounded-full border border-black bg-neutral-100 text-dark">
+            {photoSrc ? (
+              <img src={photoSrc} alt="" className="size-full object-cover" />
+            ) : (
+              <PersonMark />
+            )}
+          </span>
+          <span className="text-sm text-dark/70">
+            {photoSrc ? t.admin.replacePhoto : t.admin.addPhoto}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            aria-label={photoSrc ? t.admin.replacePhoto : t.admin.addPhoto}
+            onChange={(event) => {
+              onPhoto(event.target.files?.[0] ?? null);
+              event.target.value = '';
+            }}
+          />
+        </label>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <label>
             <span className={labelClass}>{t.profile.firstName}</span>
-            <input className={fieldClass} value={form.first_name} onChange={(event) => setField('first_name', event.target.value)} />
+            <input
+              className={inputClass}
+              name="first_name"
+              value={form.first_name}
+              autoComplete="given-name"
+              onChange={(event) => setField('first_name', event.target.value)}
+            />
           </label>
-          <label className="block">
+          <label>
             <span className={labelClass}>{t.profile.lastName}</span>
-            <input className={fieldClass} value={form.last_name} onChange={(event) => setField('last_name', event.target.value)} />
+            <input
+              className={inputClass}
+              name="last_name"
+              value={form.last_name}
+              autoComplete="family-name"
+              onChange={(event) => setField('last_name', event.target.value)}
+            />
           </label>
-          <label className="block">
-            <span className={labelClass}>{t.profile.phoneNumber}</span>
-            <input className={fieldClass} type="tel" value={form.phone} onChange={(event) => setField('phone', event.target.value)} />
-          </label>
-          <label className="block">
+          <label>
             <span className={labelClass}>{t.profile.email}</span>
-            <input className={`${fieldClass} text-[#6b7280]`} value={email} readOnly />
+            <input className={inputClass} type="email" value={email} readOnly />
           </label>
+          <PhoneNumberField
+            label={t.profile.phoneNumber}
+            value={form.phone}
+            countryIso={form.phoneIso}
+            onChange={(value) => setField('phone', value)}
+            onCountryChange={(phoneIso) => setForm((current) => ({ ...current, phoneIso }))}
+            placeholder={t.checkout.phonePlaceholder}
+            locale={locale}
+            labelClass={labelClass}
+            inputClass={phoneInputClass}
+          />
         </div>
-      </div>
-      <div className="mt-8 flex items-center justify-end gap-4 border-t border-[#f0f2f6] pt-5">
-        {message ? <p className="m-0 text-sm text-[#16a34a]">{message}</p> : null}
-        {error ? <p className="m-0 text-sm text-[#ef4444]">{error}</p> : null}
-        <button
-          type="submit"
-          disabled={saving}
-          className="cursor-pointer rounded-xl border-0 bg-[#3d6bff] px-6 py-2.5 text-sm font-bold text-white shadow-[0_8px_18px_rgb(61_107_255/28%)] disabled:opacity-60"
-        >
-          {saving ? t.common.saving : t.admin.save}
-        </button>
-      </div>
-    </form>
+
+        {error ? <p className="mt-3 mb-0 text-sm text-[#C0392B]">{error}</p> : null}
+        {message ? <p className="mt-3 mb-0 text-center text-sm text-green-600">{message}</p> : null}
+
+        <div className="mt-6 flex justify-center">
+          <button className={adminButton} type="submit" disabled={saving}>
+            {saving ? t.common.saving : t.profile.saveChanges}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
 export default function AdminProfile() {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const { email } = useSessionEmail();
-  const userId = user?.id ?? null;
-  const profile = useGetProfileByIdQuery(userId ?? skipToken);
-  const initial = profile.data ? profileToForm(profile.data) : emptyForm;
-  const initialPhoto = profile.data ? profilePhoto(profile.data) : '';
+  const { user, token } = useAuth();
+  const { email, hasSession } = useSessionEmail();
+  const hasToken =
+    typeof window !== 'undefined'
+      ? Boolean(token) || Boolean(localStorage.getItem('accessToken'))
+      : Boolean(token);
+  const profile = useGetCurrentProfileQuery(undefined, {
+    skip: !(hasToken || hasSession),
+  });
+  const profileId = profile.data?.id ?? null;
+  const initial = profile.data ? profileToForm(profile.data) : emptyForm();
+  const initialPhoto = profile.data ? profileImageSrc(profile.data) : '';
+
+  if (profile.isLoading) {
+    return <p className="m-0 text-sm text-dark/70">{t.common.loading}</p>;
+  }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4">
-      <div>
-        <h1 className="m-0 text-[28px] leading-tight font-bold">{t.admin.profile}</h1>
-        <p className="m-0 mt-1 text-sm text-[#9aa1ad]">{t.profile.personalDataTitle}</p>
-      </div>
-      {profile.isLoading ? <p className="m-0 text-sm text-[#6b7280]">{t.common.loading}</p> : null}
-      <ProfileFields
-        key={`${userId ?? 'guest'}-${profile.data?.id ?? 'empty'}-${initialPhoto}`}
-        initial={initial}
-        initialPhoto={initialPhoto}
-        userId={userId}
-        email={email || user?.email || ''}
-      />
-    </div>
+    <ProfileFields
+      key={profileId ?? 'guest'}
+      initial={initial}
+      initialPhoto={initialPhoto}
+      profileId={profileId}
+      email={profile.data?.user?.email || email || user?.email || ''}
+    />
+  );
+}
+
+function emptyForm(): ProfileFormState {
+  return { first_name: '', last_name: '', phone: '', phoneIso: 'UA' };
+}
+
+function PersonMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-10"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      aria-hidden
+    >
+      <circle cx="12" cy="8" r="3" />
+      <path strokeLinecap="round" d="M5 19a7 7 0 0 1 14 0" />
+    </svg>
   );
 }

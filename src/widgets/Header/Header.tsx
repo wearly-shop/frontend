@@ -24,7 +24,6 @@ export default function Header() {
   const bannerHeader = hasBannerHeader(pathname);
   const [scrollY, setScrollY] = useState(0);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const [isLandingBannerVisible, setIsLandingBannerVisible] = useState(true);
   const headerRef = useRef<HTMLElement>(null);
   const { closeAuth, isOpen: isAuthOpen } = useAuthOverlay();
 
@@ -50,8 +49,7 @@ export default function Header() {
     };
   }, [bannerHeader, pathname]);
 
-  const isLanding = pathname === '/';
-  const showLandingBanner = isLanding && isLandingBannerVisible && !isAuthOpen;
+  const showTicker = !isAuthOpen;
   const isTransparent =
     bannerHeader && scrollY <= scrollThreshold && !isMobileNavOpen && !isAuthOpen;
 
@@ -71,7 +69,7 @@ export default function Header() {
       observer.disconnect();
       document.documentElement.style.removeProperty('--site-header-offset');
     };
-  }, [showLandingBanner, isAuthOpen, isMobileNavOpen]);
+  }, [showTicker, isAuthOpen, isMobileNavOpen]);
 
   return (
     <header
@@ -82,30 +80,32 @@ export default function Header() {
           : 'bg-white text-dark shadow-[inset_0_-6px_20px_-8px_rgb(0_0_0/9%)]'
       }`}
     >
-      {showLandingBanner ? (
-        <div className="bg-white text-black">
-          <div className="relative mx-auto flex min-h-10 items-center justify-center py-2 pl-3 pr-11 md:h-10 md:py-0 md:pl-[var(--header-padding-x)] md:pr-14">
-            <p className="m-0 max-w-full text-center text-[12px] leading-snug font-medium tracking-tight md:text-sm">
-              <span className="md:hidden">{t.landing.topBanner.textMobile}</span>
-              <span className="hidden md:inline">{t.landing.topBanner.text}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsLandingBannerVisible(false)}
-              className="absolute top-1/2 right-0.5 inline-flex size-10 -translate-y-1/2 items-center justify-center text-black md:right-3 md:size-8"
-              aria-label={t.landing.topBanner.close}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-4 w-4"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
+      {showTicker ? (
+        <div className="overflow-hidden bg-white text-black">
+          <p className="sr-only">
+            {t.landing.topBanner.brand} {t.landing.topBanner.beforeCode} {t.landing.topBanner.code}{' '}
+            {t.landing.topBanner.afterCode}
+          </p>
+          <div className="flex w-max animate-ticker motion-reduce:animate-none" aria-hidden>
+            {[0, 1].map((copy) => (
+              <p key={copy} className="m-0 flex shrink-0">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <span
+                    key={index}
+                    className="px-8 py-4 text-sm leading-none font-normal whitespace-nowrap"
+                  >
+                    <span className="font-(family-name:--font-unbounded)">
+                      {t.landing.topBanner.brand}
+                    </span>{' '}
+                    {t.landing.topBanner.beforeCode}{' '}
+                    <span className="font-(family-name:--font-unbounded)">
+                      {t.landing.topBanner.code}
+                    </span>{' '}
+                    {t.landing.topBanner.afterCode}
+                  </span>
+                ))}
+              </p>
+            ))}
           </div>
         </div>
       ) : null}

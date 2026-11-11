@@ -21,11 +21,13 @@ export default function CatalogBanner({ category }: CatalogBannerProps) {
       aria-label={image.alt}
     >
       <div className={catalogSection.bannerContent}>
-        <h1 className={catalogSection.bannerTitle}>{title}</h1>
-        <p className={catalogSection.bannerDescription}>{description}</p>
-        <Link href="#catalog-products" className="btn-primary">
-          {shopNowLabel}
-        </Link>
+        <div className="flex w-full max-w-[600px] flex-col">
+          <h1 className={catalogSection.bannerTitle}>{title}</h1>
+          <p className={catalogSection.bannerDescription}>{description}</p>
+          <Link href="#catalog-products" className="btn-primary">
+            {shopNowLabel}
+          </Link>
+        </div>
       </div>
     </section>
   );

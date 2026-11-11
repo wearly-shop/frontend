@@ -11,14 +11,14 @@ import { useGetBrandsQuery } from '@/store/endpoints/brandsEndpoints';
 import { isActivePath } from '@/widgets/Header/headerActionClasses';
 import LanguageSwitcher from '@/widgets/LanguageSwitcher/LanguageSwitcher';
 
-import { shopMenuColumns } from '../Navigation/shopMenuConfig';
+import { catalogMenuCategories } from '../Navigation/catalogMenuConfig';
 
 type MobileNavProps = {
   isOpen: boolean;
   onClose: () => void;
 };
 
-type AccordionKey = 'brands' | 'shop' | null;
+type AccordionKey = 'brands' | 'catalog' | null;
 
 export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
   const { t } = useTranslation();
@@ -119,13 +119,51 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
         <div className="flex-1 overflow-y-auto px-4 py-2">
           <ul className="m-0 flex list-none flex-col p-0">
             <li>
-              <Link
-                href={catalogRoutes.index}
-                className={linkClass(isActivePath(pathname, '/catalog'))}
-                onClick={onClose}
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent py-3 text-left font-(family-name:--font-unbounded) text-base font-normal text-dark"
+                aria-expanded={openSection === 'catalog'}
+                onClick={() => toggleSection('catalog')}
               >
                 {t.nav.catalog}
-              </Link>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className={`size-4 transition-transform ${openSection === 'catalog' ? 'rotate-180' : ''}`}
+                  aria-hidden
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </button>
+              {openSection === 'catalog' ? (
+                <ul className="mb-3 ml-1 flex list-none flex-col gap-1 border-l border-black/10 py-1 pl-3">
+                  {catalogMenuCategories.map((category) => (
+                    <li key={category.slug}>
+                      <Link
+                        href={category.href}
+                        className="block py-1.5 text-sm text-dark/80 no-underline"
+                        onClick={onClose}
+                      >
+                        {t.catalog.categories[category.slug].navLabel}
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <Link
+                      href={catalogRoutes.index}
+                      className="block py-1.5 text-sm font-medium text-dark no-underline"
+                      onClick={onClose}
+                    >
+                      {t.nav.viewFullCatalog}
+                    </Link>
+                  </li>
+                </ul>
+              ) : null}
             </li>
             <li>
               <Link
@@ -137,7 +175,7 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
               </Link>
             </li>
 
-            <li className="border-t border-black/8">
+            <li>
               <button
                 type="button"
                 className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent py-3 text-left font-(family-name:--font-unbounded) text-base font-normal text-dark"
@@ -184,59 +222,10 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
                 </ul>
               ) : null}
             </li>
-
-            <li className="border-t border-black/8">
-              <button
-                type="button"
-                className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent py-3 text-left font-(family-name:--font-unbounded) text-base font-normal text-dark"
-                aria-expanded={openSection === 'shop'}
-                onClick={() => toggleSection('shop')}
-              >
-                {t.nav.shop}
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  className={`size-4 transition-transform ${openSection === 'shop' ? 'rotate-180' : ''}`}
-                  aria-hidden
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </button>
-              {openSection === 'shop' ? (
-                <div className="mb-3 ml-1 flex flex-col gap-4 border-l border-black/10 py-1 pl-3">
-                  {shopMenuColumns.map((column) => (
-                    <div key={column.titleKey}>
-                      <p className="mb-2 text-[11px] font-semibold tracking-[0.12em] text-gray uppercase">
-                        {shopMenu[column.titleKey as keyof typeof shopMenu]}
-                      </p>
-                      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                        {column.links.map((link) => (
-                          <li key={link.labelKey}>
-                            <Link
-                              href={link.href}
-                              className="block py-1 text-sm text-dark/80 no-underline"
-                              onClick={onClose}
-                            >
-                              {shopMenu[link.labelKey as keyof typeof shopMenu]}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+            <li className="border-t border-black/8 py-3">
+              <LanguageSwitcher variant="inline" />
             </li>
           </ul>
-        </div>
-
-        <div className="flex shrink-0 items-center border-t border-black/8 px-4 py-4">
-          <LanguageSwitcher variant="inline" />
         </div>
       </nav>
     </div>

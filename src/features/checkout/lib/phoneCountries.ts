@@ -31,8 +31,21 @@ export function flagImageSrc(iso: string) {
   return `/images/flags/${iso.toLowerCase()}.png`;
 }
 
-export const deliveryCountries = phoneCountries.map((country) => ({
-  id: country.iso,
-  nameEn: country.nameEn,
-  nameUk: country.nameUk,
-}));
+export function splitPhoneNumber(phone: string, fallbackIso = 'UA') {
+  const digits = phone.replace(/\D/g, '');
+  const country = [...phoneCountries]
+    .sort((a, b) => b.dial.length - a.dial.length)
+    .find((item) => digits.startsWith(item.dial.replace(/\D/g, '')));
+  if (country) {
+    return {
+      countryIso: country.iso,
+      nationalNumber: digits.slice(country.dial.replace(/\D/g, '').length),
+    };
+  }
+
+  const fallbackCountry =
+    phoneCountries.find((item) => item.iso === fallbackIso) ?? phoneCountries[0];
+  const nationalNumber =
+    fallbackCountry.iso === 'UA' && digits.startsWith('0') ? digits.slice(1) : digits;
+  return { countryIso: fallbackCountry.iso, nationalNumber };
+}

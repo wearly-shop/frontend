@@ -7,6 +7,8 @@ export type SuggestOption = {
   id: string;
   label: string;
   hint?: string;
+  source?: string;
+  hintSource?: string;
 };
 
 type SuggestFieldProps = {
@@ -65,7 +67,7 @@ export default function SuggestField({
   return (
     <div ref={rootRef} className="relative flex flex-col gap-2">
       {label ? (
-        <span className="font-[family-name:var(--font-poppins)] text-[16px] text-black">{label}</span>
+        <span className="font-(family-name:--font-poppins) text-[16px] text-black">{label}</span>
       ) : null}
       <div
         className={`flex h-12 items-center rounded-lg border bg-white px-2.5 ${
@@ -76,10 +78,12 @@ export default function SuggestField({
           value={value}
           disabled={disabled}
           placeholder={placeholder}
+          role="combobox"
           aria-expanded={open}
           aria-controls={listId}
+          aria-autocomplete="list"
           aria-invalid={Boolean(error)}
-          className="h-full min-w-0 flex-1 border-0 bg-transparent font-[family-name:var(--font-poppins)] text-[16px] text-black outline-none placeholder:text-black/60"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent font-(family-name:--font-poppins) text-[16px] text-black outline-none placeholder:text-black/60"
           onChange={(event) => {
             onValueChange(event.target.value);
             setOpen(true);
@@ -113,11 +117,11 @@ export default function SuggestField({
           className="absolute top-full z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-black/20 bg-white py-1 shadow-lg"
         >
           {loading ? (
-            <li className="px-3 py-2 font-[family-name:var(--font-poppins)] text-[14px] text-black/60">
+            <li className="px-3 py-2 font-(family-name:--font-poppins) text-[14px] text-black/60">
               ...
             </li>
           ) : options.length === 0 ? (
-            <li className="px-3 py-2 font-[family-name:var(--font-poppins)] text-[14px] text-black/60">
+            <li className="px-3 py-2 font-(family-name:--font-poppins) text-[14px] text-black/60">
               {emptyText}
             </li>
           ) : (
@@ -126,7 +130,8 @@ export default function SuggestField({
                 <button
                   type="button"
                   role="option"
-                  className="flex w-full flex-col items-start px-3 py-2 text-left font-[family-name:var(--font-poppins)] text-[16px] text-black hover:bg-black/5"
+                  aria-selected={option.label === value}
+                  className="flex w-full flex-col items-start px-3 py-2 text-left font-(family-name:--font-poppins) text-[16px] text-black hover:bg-black/5"
                   onClick={() => {
                     onSelect(option);
                     setOpen(false);

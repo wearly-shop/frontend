@@ -2,7 +2,7 @@ export const catalogSection = {
   banner:
     'relative left-1/2 mb-4 w-screen max-w-[100vw] -translate-x-1/2 overflow-hidden bg-cover bg-center bg-no-repeat after:pointer-events-none after:absolute after:inset-0 after:bg-black/20 max-md:h-[min(70dvh,520px)] max-md:bg-[center_22%] md:mb-6 md:h-[clamp(520px,59.03vw,850px)] md:bg-[center_18%]',
   bannerContent:
-    'layout-gutter relative z-1 mx-0 mr-auto box-border flex h-full w-full max-w-[600px] flex-col justify-end pb-10 pt-[calc(var(--site-header-offset)+16px)] md:justify-center md:pt-[calc(var(--site-header-offset)+24px)] md:pb-16',
+    'layout-container relative z-1 flex h-full flex-col justify-end pb-10 pt-[calc(var(--site-header-offset)+16px)] md:justify-center md:pt-[calc(var(--site-header-offset)+24px)] md:pb-16',
   bannerTitle:
     'm-0 mb-3 max-w-[560px] font-(family-name:--font-unbounded) text-[28px] leading-[1.15] font-bold text-white md:mb-6 md:text-4xl',
   bannerDescription:
@@ -41,11 +41,12 @@ export const catalogFilterPanel = {
   accordionBtn:
     'flex w-full min-h-14 cursor-pointer items-center justify-between gap-3 border-none bg-transparent px-0 py-3 text-left text-base font-medium text-black',
   optionList: 'm-0 flex list-none flex-col gap-1 px-0 pt-0 pb-4',
-  optionLabel: 'flex min-h-11 cursor-pointer items-center gap-3 text-[15px] leading-none text-black',
+  optionLabel:
+    'flex min-h-11 cursor-pointer items-center gap-3 text-[15px] leading-none text-black',
 } as const;
 
 export const catalogGrid = {
-  root: 'grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3',
+  root: 'grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-6 md:gap-y-8',
 } as const;
 
 export const catalogProductCard = {

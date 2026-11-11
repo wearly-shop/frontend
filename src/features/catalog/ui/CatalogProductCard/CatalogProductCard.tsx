@@ -46,8 +46,10 @@ export default function CatalogProductCard({ product }: CatalogProductCardProps)
       image={product.image}
       title={product.title}
       price={product.price}
+      compareAt={product.compareAt}
+      badge={product.badge}
       ctaLabel={t.catalog.viewDetails}
+      addToCartLine={product.cartLine ?? null}
     />
   );
 }
-

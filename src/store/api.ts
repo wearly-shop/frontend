@@ -31,6 +31,7 @@ type ReauthExtraOptions = {
 };
 
 let tokenRefreshPromise: Promise<string | null> | null = null;
+const TOKEN_REFRESH_LOCK = 'wearly-token-refresh';
 
 function getRequestUrl(args: string | FetchArgs) {
   return typeof args === 'string' ? args : args.url;
@@ -85,6 +86,15 @@ const baseQuery = fetchBaseQuery({
       headers.set('authorization', `Bearer ${token}`);
     }
 
+    const currentLang =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('locale') ||
+          document.cookie.match(/(^| )locale=([^;]+)/)?.[2] ||
+          'uk'
+        : 'uk';
+
+    headers.set('accept-language', currentLang);
+
     return headers;
   },
 });
@@ -96,48 +106,67 @@ async function refreshAccessToken(
   if (!tokenRefreshPromise) {
     tokenRefreshPromise = (async () => {
       try {
-        const refreshToken =
+        const requestedRefreshToken =
           typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null;
 
-        if (!refreshToken) {
+        if (!requestedRefreshToken) {
           console.error('[RTK Reauth] Refresh token не найден в localStorage');
           api.dispatch({ type: 'user/logout' });
           return null;
         }
 
-        const refreshRequest = {
-          url: REFRESH_URL,
-          method: 'POST' as const,
-          body: { refresh: refreshToken },
+        const refresh = async () => {
+          const currentRefreshToken = localStorage.getItem('refreshToken');
+          if (!currentRefreshToken) {
+            api.dispatch({ type: 'user/logout' });
+            return null;
+          }
+
+          if (currentRefreshToken !== requestedRefreshToken) {
+            const currentAccessToken = localStorage.getItem('accessToken');
+            if (currentAccessToken && !isAccessTokenExpired(currentAccessToken)) {
+              api.dispatch({ type: 'user/setToken', payload: currentAccessToken });
+              return currentAccessToken;
+            }
+          }
+
+          const refreshRequest = {
+            url: REFRESH_URL,
+            method: 'POST' as const,
+            body: { refresh: currentRefreshToken },
+          };
+
+          let refreshResult = await baseQuery(refreshRequest, api, extraOptions);
+
+          if (refreshResult.error?.status === 429) {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            refreshResult = await baseQuery(refreshRequest, api, extraOptions);
+          }
+
+          if (refreshResult.data) {
+            const data = refreshResult.data as { access?: string; refresh?: string };
+
+            if (data.access) {
+              localStorage.setItem('accessToken', data.access);
+              if (data.refresh) {
+                localStorage.setItem('refreshToken', data.refresh);
+              }
+              api.dispatch({ type: 'user/setToken', payload: data.access });
+              logTokenExpirations(data.access, data.refresh ?? currentRefreshToken);
+              return data.access;
+            }
+          }
+
+          console.error('[RTK Reauth] Refresh отклонён, выполняем logout');
+          api.dispatch({ type: 'user/logout' });
+          return null;
         };
 
-        let refreshResult = await baseQuery(refreshRequest, api, extraOptions);
-
-        if (refreshResult.error?.status === 429) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          refreshResult = await baseQuery(refreshRequest, api, extraOptions);
+        if (typeof navigator !== 'undefined' && navigator.locks) {
+          return await navigator.locks.request(TOKEN_REFRESH_LOCK, refresh);
         }
 
-        if (refreshResult.data) {
-          const data = refreshResult.data as { access?: string; refresh?: string };
-
-          if (data.access) {
-            localStorage.setItem('accessToken', data.access);
-            api.dispatch({ type: 'user/setToken', payload: data.access });
-
-            if (data.refresh) {
-              localStorage.setItem('refreshToken', data.refresh);
-            }
-
-            logTokenExpirations(data.access, data.refresh ?? refreshToken);
-
-            return data.access;
-          }
-        }
-
-        console.error('[RTK Reauth] Refresh отклонён, выполняем logout');
-        api.dispatch({ type: 'user/logout' });
-        return null;
+        return await refresh();
       } catch (e) {
         console.error('[RTK Reauth] Ошибка refresh-запроса:', e);
         api.dispatch({ type: 'user/logout' });
@@ -209,6 +238,17 @@ export const baseQueryWithReauth: BaseQueryFn<
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['User', 'Profile', 'Product', 'Favorite'],
+  tagTypes: [
+    'User',
+    'Profile',
+    'Product',
+    'Currency',
+    'Favorite',
+    'Discount',
+    'Order',
+    'Brand',
+    'Category',
+    'Subcategory',
+  ],
   endpoints: () => ({}),
 });

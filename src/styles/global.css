@@ -30,6 +30,9 @@
   --breakpoint-desktop: 1024px;
 
   --animate-slide-in-right: slide-in-right 0.3s ease-out;
+  --animate-order-backdrop: order-backdrop-in 0.35s ease both;
+  --animate-order-modal: order-modal-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-ticker: ticker 56s linear infinite;
 }
 
 @keyframes slide-in-right {
@@ -42,6 +45,38 @@
   }
 }
 
+@keyframes order-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes order-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ticker {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 :root {
   --layout-max-width: 1440px;
   --layout-gutter-mobile: 16px;
@@ -49,7 +84,8 @@
   --layout-gutter-desktop: 80px;
 
   --site-header-height: 64px;
-  --site-header-offset: var(--site-header-height);
+  --site-ticker-height: 46px;
+  --site-header-offset: calc(var(--site-header-height) + var(--site-ticker-height));
   --hero-view-height: 100dvh;
   --hero-section-height: calc(var(--hero-view-height) - var(--site-header-height));
   --header-padding-x: 16px;

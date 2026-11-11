@@ -5,11 +5,13 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import { useSessionEmail } from '@/features/auth/hooks/useSessionEmail';
 import {
+  isAlreadyFavoriteError,
   pickVariantForProduct,
   productIdFromVariantId,
   toApiProductId,
   toWishlistItem,
 } from '@/features/wishlist/lib/favorites';
+import { api } from '@/store/api';
 import { useGetProductVariantsQuery } from '@/store/endpoints/catalogMetaEndpoints';
 import {
   useCreateFavoriteMutation,
@@ -106,6 +108,18 @@ export function useWishlist() {
           return;
         }
 
+        const remoteMatch = remoteFavorites?.find((item) => item.variantId === variant.id);
+        if (remoteMatch) {
+          dispatch(
+            upsertWishlistItem({
+              productId,
+              variantId: remoteMatch.variantId,
+              favoriteId: remoteMatch.id,
+            }),
+          );
+          return;
+        }
+
         dispatch(addToWishlist({ productId, variantId: variant.id }));
         const created = await createFavorite({ product_variant: variant.id }).unwrap();
         dispatch(
@@ -115,7 +129,15 @@ export function useWishlist() {
             variantId: created.variantId || variant.id,
           }),
         );
-      } catch {
+      } catch (error) {
+        if (!existing && isAlreadyFavoriteError(error)) {
+          if (variant) {
+            dispatch(addToWishlist({ productId, variantId: variant.id }));
+          }
+          dispatch(api.util.invalidateTags([{ type: 'Favorite', id: 'LIST' }]));
+          return;
+        }
+
         if (existing) {
           dispatch(upsertWishlistItem(existing));
         } else {
@@ -125,7 +147,7 @@ export function useWishlist() {
         pendingIds.current.delete(productId);
       }
     },
-    [createFavorite, deleteFavorite, dispatch, hasSession, items, variants],
+    [createFavorite, deleteFavorite, dispatch, hasSession, items, remoteFavorites, variants],
   );
 
   return {

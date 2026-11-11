@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
-  return <div>{children}</div>;
+  return <Suspense fallback={null}>{children}</Suspense>;
 }
